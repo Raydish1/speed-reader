@@ -99,22 +99,6 @@ textarea {
   user-select: none;
   cursor: pointer;
 }
-.stage-full {
-  position: fixed;
-  inset: 0;
-  height: auto;
-  z-index: 50;
-  background: var(--bg);
-  flex-direction: column;
-}
-.stage-progress {
-  position: absolute;
-  bottom: 40px;
-  width: min(600px, 80vw);
-  text-align: center;
-  font-size: 14px;
-}
-.stage-progress .bar { margin-bottom: 8px; }
 
 .word { display: flex; align-items: center; font-weight: 500; padding: 16px 0; white-space: pre; }
 .word-before { text-align: right; flex-shrink: 0; }
@@ -175,7 +159,7 @@ input[type='range']::-moz-range-thumb {
 .swatch:hover { transform: scale(1.08); }
 .swatch[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }
 
-.toggle-row { flex-direction: row; justify-content: space-between; align-items: center; }
+.toggle-row { display: flex; flex-direction: row; justify-content: space-between; align-items: center; }
 .switch {
   width: 44px;
   height: 24px;
@@ -257,3 +241,45 @@ details p { margin: 10px 0 0; font-size: 15px; line-height: 1.6; }
   text-decoration: underline;
   cursor: pointer;
 }
+
+.reader.playing .focus {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 24px 24px;
+  background: var(--bg);
+}
+.reader.playing .stage { flex: 1; width: 100%; }
+.reader.playing .focus.with-article .stage { flex: none; height: 34vh; }
+.play-progress { width: min(720px, 100%); text-align: center; margin-bottom: 16px; }
+.play-progress .bar { margin-bottom: 6px; }
+
+.article {
+  position: relative;
+  width: 100%;
+  max-width: 720px;
+  margin: 24px auto 0;
+  max-height: 50vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overflow-wrap: anywhere;
+  padding: 8px 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 18px;
+  line-height: 1.7;
+  scroll-behavior: auto;
+}
+.reader.playing .article { flex: 1; min-height: 0; max-height: none; margin: 0; }
+.article p, .article blockquote, .article li, .article h3 { margin: 0 0 14px; opacity: 0.6; transition: opacity 0.2s; }
+.article h3 { font-family: Inter, system-ui, sans-serif; font-size: 20px; line-height: 1.35; margin-top: 18px; }
+.article blockquote { padding-left: 14px; border-left: 3px solid var(--border); font-style: italic; }
+.article li { margin-left: 20px; list-style: disc; }
+.article .b-current { opacity: 1; }
+.article span { cursor: pointer; border-radius: 3px; }
+.article span:hover { background: var(--subtle); }
+.article .w-current { background: var(--hl); color: #fff; box-shadow: 0 0 0 2px var(--hl); }

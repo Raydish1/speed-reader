@@ -63,6 +63,14 @@ function hasBlockDescendant(el: Element): boolean {
   return false
 }
 
+function visibleText(el: Element): string {
+  const copy = el.cloneNode(true) as Element
+  for (const child of [...copy.querySelectorAll('*')]) {
+    if (SKIP_TAGS.has(child.tagName.toLowerCase()) || isHidden(child)) child.remove()
+  }
+  return clean(copy.textContent ?? '')
+}
+
 function linkDensity(el: Element, text: string): number {
   const linked = [...el.querySelectorAll('a')].reduce((n, a) => n + clean(a.textContent ?? '').length, 0)
   return text.length ? linked / text.length : 0
@@ -84,7 +92,7 @@ function collect(root: Element): { found: Found[]; removed: number } {
     }
     const isBlock = BLOCK_TAGS.has(tag) || (CONTAINER_TAGS.has(tag) && !el.querySelector('div, section, article') && !hasBlockDescendant(el))
     if (isBlock && !(tag === 'li' && hasBlockDescendant(el)) && !(tag === 'blockquote' && hasBlockDescendant(el))) {
-      const text = clean(el.textContent ?? '')
+      const text = visibleText(el)
       if (!text) return
       const words = text.split(' ').length
       if (JUNK_TEXT.some((re) => re.test(text)) || (words < 15 && linkDensity(el, text) > 0.8 && kindOf(el) !== 'heading')) {

@@ -36,6 +36,15 @@ function Slider({ label, value, display, min, max, step, marks, onChange }: Slid
   )
 }
 
+function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <span className="toggle-row">
+      <span className="muted">{label}</span>
+      <button role="switch" aria-checked={checked} aria-label={label} className="switch" onClick={() => onChange(!checked)} />
+    </span>
+  )
+}
+
 export function SettingsPanel({ settings, update }: { settings: Settings; update: Update }) {
   return (
     <section className="settings">
@@ -87,14 +96,9 @@ export function SettingsPanel({ settings, update }: { settings: Settings; update
         </div>
       </div>
 
-      <div className="setting toggle-row">
-        <span className="muted">Show Progress While Reading</span>
-        <button
-          role="switch"
-          aria-checked={settings.showProgress}
-          className="switch"
-          onClick={() => update('showProgress', !settings.showProgress)}
-        />
+      <div className="setting">
+        <Toggle label="Show Progress While Reading" checked={settings.showProgress} onChange={(v) => update('showProgress', v)} />
+        <Toggle label="Show Article While Reading" checked={settings.showArticle} onChange={(v) => update('showArticle', v)} />
       </div>
 
       <div className="setting wide">

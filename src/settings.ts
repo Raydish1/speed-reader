@@ -21,6 +21,7 @@ export type Settings = {
   highlight: keyof typeof HIGHLIGHT_COLORS
   font: (typeof FONTS)[number]
   showProgress: boolean
+  showArticle: boolean
   dark: boolean
 }
 
@@ -34,6 +35,7 @@ export const DEFAULT_SETTINGS: Settings = {
   highlight: 'Red',
   font: 'JetBrains Mono',
   showProgress: true,
+  showArticle: true,
   dark: window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false,
 }
 

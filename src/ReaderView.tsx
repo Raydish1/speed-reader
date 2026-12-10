@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
-import type { Settings } from './settings'
+import { ArticleView } from './ArticleView'
+import { HIGHLIGHT_COLORS, type Settings } from './settings'
 import type { Reader } from './useReader'
 import { WordDisplay, formatTime } from './WordDisplay'
 
@@ -32,30 +33,53 @@ export function ReaderView({ reader, settings, onBack, children }: Props) {
   }, [reader, onBack])
 
   const canSkipBack = reader.started && !reader.playing && reader.index > 0
+  const showArticle = reader.blocks.length > 0 && (settings.showArticle || !reader.playing)
+  const count = `${reader.position.toLocaleString()} / ${reader.tokens.length.toLocaleString()}`
 
   return (
-    <main className="reader">
-      <WordDisplay reader={reader} settings={settings} />
+    <main className={reader.playing ? 'reader playing' : 'reader'}>
+      <div className={showArticle ? 'focus with-article' : 'focus'}>
+        <WordDisplay reader={reader} settings={settings} />
 
-      <div className="bar"><div style={{ width: `${reader.progress}%` }} /></div>
-      <p className="muted center">
-        {reader.position.toLocaleString()} / {reader.tokens.length.toLocaleString()} words · {formatTime(reader.totalSeconds)} total
-        {reader.started && !reader.finished && <> · {formatTime(reader.remainingSeconds)} left</>}
-      </p>
+        {reader.playing ? (
+          settings.showProgress && (
+            <div className="play-progress">
+              <div className="bar"><div style={{ width: `${reader.progress}%` }} /></div>
+              <span className="muted small">
+                {count} · {reader.currentWpm} WPM · {formatTime(reader.remainingSeconds)} left
+              </span>
+            </div>
+          )
+        ) : (
+          <>
+            <div className="bar"><div style={{ width: `${reader.progress}%` }} /></div>
+            <p className="muted center">
+              {count} words · {formatTime(reader.totalSeconds)} total
+              {reader.started && !reader.finished && <> · {formatTime(reader.remainingSeconds)} left</>}
+            </p>
+            <div className="row center">
+              <button className="btn icon" title="New text (Esc)" onClick={onBack}>←</button>
+              <button className="btn icon" title="Restart (R)" onClick={reader.restart}>↺</button>
+              <button className="btn primary play" title="Play/Pause (Space)" onClick={reader.toggle}>▶ Play</button>
+            </div>
+            {canSkipBack && (
+              <div className="row center">
+                <button className="btn" onClick={() => reader.skip(-100)}>⟲ −100</button>
+                <button className="btn" onClick={() => reader.skip(-10)}>⟲ −10</button>
+              </div>
+            )}
+          </>
+        )}
 
-      <div className="row center">
-        <button className="btn icon" title="New text (Esc)" onClick={onBack}>←</button>
-        <button className="btn icon" title="Restart (R)" onClick={reader.restart}>↺</button>
-        <button className="btn primary play" title="Play/Pause (Space)" onClick={reader.toggle}>
-          {reader.playing ? '❚❚ Pause' : '▶ Play'}
-        </button>
+        {showArticle && (
+          <ArticleView
+            blocks={reader.blocks}
+            currentWord={reader.currentWord}
+            highlight={HIGHLIGHT_COLORS[settings.highlight]}
+            onJump={reader.jumpToWord}
+          />
+        )}
       </div>
-      {canSkipBack && (
-        <div className="row center">
-          <button className="btn" onClick={() => reader.skip(-100)}>⟲ −100</button>
-          <button className="btn" onClick={() => reader.skip(-10)}>⟲ −10</button>
-        </div>
-      )}
 
       {children}
 
@@ -64,6 +88,7 @@ export function ReaderView({ reader, settings, onBack, children }: Props) {
         <span>R: Restart</span>
         <span>← / →: Skip 15 while playing, 10 when paused (Shift: 100)</span>
         <span>Esc: Back</span>
+        <span>Click a word in the article to jump there</span>
       </p>
     </main>
   )

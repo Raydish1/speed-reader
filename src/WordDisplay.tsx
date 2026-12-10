@@ -8,7 +8,7 @@ export function WordDisplay({ reader, settings }: { reader: Reader; settings: Se
 
   return (
     <div
-      className={reader.playing ? 'stage stage-full' : 'stage'}
+      className="stage"
       role="button"
       aria-label={reader.playing ? 'Tap to pause' : 'Tap to play'}
       onClick={reader.toggle}
@@ -28,15 +28,6 @@ export function WordDisplay({ reader, settings }: { reader: Reader; settings: Se
           <span className="word-before" style={{ width: sideWidth }}>{before}</span>
           <span style={{ color: HIGHLIGHT_COLORS[settings.highlight] }}>{pivot}</span>
           <span className="word-after" style={{ width: sideWidth }}>{after}</span>
-        </div>
-      )}
-      {reader.playing && settings.showProgress && (
-        <div className="stage-progress">
-          <div className="bar"><div style={{ width: `${reader.progress}%` }} /></div>
-          <span className="muted">
-            {reader.position.toLocaleString()} / {reader.tokens.length.toLocaleString()} ·{' '}
-            {reader.currentWpm} WPM · {formatTime(reader.remainingSeconds)} left
-          </span>
         </div>
       )}
     </div>

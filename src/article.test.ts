@@ -19,7 +19,7 @@ const NYT_LIKE_SELECTION = `
   <div id="top-wrapper"><p>Advertisement</p><p><a href="#">SKIP ADVERTISEMENT</a></p></div>
   <div class="newsletter-promo"><p>Sign up for the Morning newsletter. Get the news you need to start your day.</p></div>
   <div class="StoryBodyCompanionColumn">
-    <p>Opponents argued that the plan would raise fares for riders in the outer neighborhoods.</p>
+    <p>Opponents argued that the plan would raise fares<style>.cite{color:red}</style><span hidden>secret</span> for riders in the outer neighborhoods.</p>
     <h2>What happens next</h2>
     <ul><li>Public hearings begin in March.</li><li>Construction could start next year.</li></ul>
   </div>

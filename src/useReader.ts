@@ -46,14 +46,25 @@ export function useReader(text: string, wpm: number, sentencePause: number, comm
     setIndex(0)
   }, [])
 
+  const seek = useCallback((target: number) => {
+    setIndex(target)
+    setRunStart((start) => Math.min(start, target - RAMP_WORDS))
+  }, [])
+
   const skip = useCallback(
     (delta: number) => {
       const lastWord = Math.max(0, tokens.length - 1)
-      const target = Math.max(0, Math.min(index + delta, Math.max(index, lastWord)))
-      setIndex(target)
-      setRunStart((start) => Math.min(start, target - RAMP_WORDS))
+      seek(Math.max(0, Math.min(index + delta, Math.max(index, lastWord))))
     },
-    [index, tokens.length],
+    [index, tokens.length, seek],
+  )
+
+  const jumpToWord = useCallback(
+    (word: number) => {
+      const target = tokens.findIndex((t) => t.word === word)
+      if (target !== -1) seek(target)
+    },
+    [tokens, seek],
   )
 
   return {
@@ -65,6 +76,7 @@ export function useReader(text: string, wpm: number, sentencePause: number, comm
     started: index > 0 || finished,
     current: tokens[index] ?? null,
     position: Math.min(index + 1, tokens.length),
+    currentWord: tokens[Math.min(index, tokens.length - 1)]?.word ?? -1,
     progress: tokens.length ? (index / tokens.length) * 100 : 0,
     currentWpm: playing ? rampedWpm(wpm, index - runStart) : wpm,
     totalSeconds: totalSeconds(tokens, wpm, pauses),
@@ -74,6 +86,7 @@ export function useReader(text: string, wpm: number, sentencePause: number, comm
     toggle,
     restart,
     skip,
+    jumpToWord,
   }
 }
 
