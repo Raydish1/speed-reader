@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { delayMs, rampedWpm, tokenize, totalSeconds } from './text'
+import { delayMs, rampedWpm, tokenize, totalSeconds, type PauseMultipliers } from './text'
 
-export function useReader(text: string, wpm: number, sentencePause: number) {
+export function useReader(text: string, wpm: number, sentencePause: number, commaPause: number) {
   const tokens = useMemo(() => tokenize(text), [text])
   const [index, setIndex] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [runStart, setRunStart] = useState(0)
+  const pauses: PauseMultipliers = useMemo(
+    () => ({ sentence: sentencePause, comma: commaPause }),
+    [sentencePause, commaPause],
+  )
 
   useEffect(() => {
     setIndex(0)
@@ -21,9 +25,9 @@ export function useReader(text: string, wpm: number, sentencePause: number) {
       return
     }
     const speed = rampedWpm(wpm, index - runStart)
-    const id = window.setTimeout(() => setIndex((i) => i + 1), delayMs(tokens[index], speed, sentencePause))
+    const id = window.setTimeout(() => setIndex((i) => i + 1), delayMs(tokens[index], speed, pauses))
     return () => window.clearTimeout(id)
-  }, [playing, index, tokens, wpm, sentencePause, runStart])
+  }, [playing, index, tokens, wpm, pauses, runStart])
 
   const play = useCallback(() => {
     if (tokens.length === 0) return
@@ -52,8 +56,8 @@ export function useReader(text: string, wpm: number, sentencePause: number) {
     current: tokens[index] ?? null,
     progress: tokens.length ? (index / tokens.length) * 100 : 0,
     currentWpm: playing ? rampedWpm(wpm, index - runStart) : wpm,
-    totalSeconds: totalSeconds(tokens, wpm, sentencePause),
-    remainingSeconds: totalSeconds(tokens, wpm, sentencePause, index),
+    totalSeconds: totalSeconds(tokens, wpm, pauses),
+    remainingSeconds: totalSeconds(tokens, wpm, pauses, index),
     play,
     pause,
     toggle,

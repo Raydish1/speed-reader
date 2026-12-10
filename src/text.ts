@@ -1,7 +1,11 @@
+export type Pause = 'none' | 'comma' | 'sentence'
+
 export type Token = {
   text: string
-  sentenceEnd: boolean
+  pause: Pause
 }
+
+export type PauseMultipliers = Record<Exclude<Pause, 'none'>, number>
 
 export type PivotParts = {
   before: string
@@ -48,6 +52,12 @@ function endsSentence(word: string): boolean {
   return !(isInitialism(word) || isAbbreviation(word) || isDecimal(word) || isEllipsis(word))
 }
 
+function pauseAfter(word: string): Pause {
+  if (endsSentence(word)) return 'sentence'
+  if (/[,;:]["')\]]?$/.test(word)) return 'comma'
+  return 'none'
+}
+
 function splitJoined(word: string): string[] {
   if (UNSPLITTABLE.some((re) => re.test(word)) || isInitialism(word)) return [word]
   const lead = word.match(/^[^a-zA-Z0-9]*/)![0]
@@ -76,7 +86,7 @@ export function tokenize(text: string): Token[] {
       const parts = splitJoined(raw)
       return parts.map((part, i) => ({
         text: part,
-        sentenceEnd: i === parts.length - 1 && endsSentence(part),
+        pause: i === parts.length - 1 ? pauseAfter(part) : 'none',
       }))
     })
 }
@@ -114,13 +124,13 @@ export function rampedWpm(wpm: number, wordsSinceStart: number): number {
   return Math.round(start + (wpm - start) * eased)
 }
 
-export function delayMs(token: Token, wpm: number, sentencePause: number): number {
+export function delayMs(token: Token, wpm: number, pauses: PauseMultipliers): number {
   const base = Math.round(60_000 / wpm)
-  return token.sentenceEnd ? base * sentencePause : base
+  return token.pause === 'none' ? base : base * pauses[token.pause]
 }
 
-export function totalSeconds(tokens: Token[], wpm: number, sentencePause: number, from = 0): number {
+export function totalSeconds(tokens: Token[], wpm: number, pauses: PauseMultipliers, from = 0): number {
   let ms = 0
-  for (let i = from; i < tokens.length; i++) ms += delayMs(tokens[i], wpm, sentencePause)
+  for (let i = from; i < tokens.length; i++) ms += delayMs(tokens[i], wpm, pauses)
   return ms / 1000
 }

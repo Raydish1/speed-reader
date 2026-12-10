@@ -55,6 +55,11 @@ export function SettingsPanel({ settings, update }: { settings: Settings; update
         onChange={(v) => update('sentencePause', v)}
       />
       <Slider
+        label="Comma Pause" value={settings.commaPause} display={`${settings.commaPause}x`}
+        min={1} max={5} step={0.25} marks={['1x', '5x']}
+        onChange={(v) => update('commaPause', v)}
+      />
+      <Slider
         label="Letter Spacing" value={settings.letterSpacing} display={`${settings.letterSpacing.toFixed(2)}em`}
         min={-0.1} max={0.3} step={0.01} marks={['Tight', 'Wide']}
         onChange={(v) => update('letterSpacing', v)}
@@ -64,7 +69,6 @@ export function SettingsPanel({ settings, update }: { settings: Settings; update
         min={-30} max={30} step={1} marks={['Left', 'Center', 'Right']}
         onChange={(v) => update('focusOffset', v)}
       />
-      <div />
 
       <div className="setting">
         <span className="muted">Highlight Color</span>

@@ -14,6 +14,7 @@ export const FONTS = ['JetBrains Mono', 'Fira Mono', 'Source Code Pro', 'Inconso
 export type Settings = {
   wpm: number
   sentencePause: number
+  commaPause: number
   fontSize: number
   letterSpacing: number
   focusOffset: number
@@ -26,6 +27,7 @@ export type Settings = {
 export const DEFAULT_SETTINGS: Settings = {
   wpm: 300,
   sentencePause: 2,
+  commaPause: 1.5,
   fontSize: 80,
   letterSpacing: 0,
   focusOffset: -5,

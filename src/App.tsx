@@ -12,7 +12,7 @@ export function App() {
   const [settings, update] = useSettings()
   const [draft, setDraft] = useState('')
   const [text, setText] = useState<string | null>(null)
-  const reader = useReader(text ?? '', settings.wpm, settings.sentencePause)
+  const reader = useReader(text ?? '', settings.wpm, settings.sentencePause, settings.commaPause)
   const deferredDraft = useDeferredValue(draft)
   const draftTokens = useMemo(() => tokenize(deferredDraft), [deferredDraft])
 
@@ -35,7 +35,10 @@ export function App() {
           {draftTokens.length > 0 && (
             <p className="muted center small estimate">
               {draftTokens.length.toLocaleString()} words · about{' '}
-              {formatTime(totalSeconds(draftTokens, settings.wpm, settings.sentencePause))} at {settings.wpm} WPM
+              {formatTime(totalSeconds(draftTokens, settings.wpm, {
+                sentence: settings.sentencePause,
+                comma: settings.commaPause,
+              }))} at {settings.wpm} WPM
             </p>
           )}
           <div className="row center">
