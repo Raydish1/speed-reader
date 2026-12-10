@@ -32,16 +32,18 @@ const JUNK_TEXT = [
   /^follow (us|the new york times)\b/i,
   /^(newsletter|this article is part of)\b/i,
   /^\d+ comments?$/i,
+  /^a version of this article appears in print/i,
   /^\[[^\]]{1,40}\]$/,
 ]
 
-const JUNK_ATTR = /(^|[\s_-])(ad|ads|advert\w*|promo\w*|newsletter|related|share|social|subscribe|paywall|caption|credit|byline-follow|sponsor\w*)($|[\s_-])/i
+const JUNK_ATTR = /(^|[\s_-])(ad|ads|advert\w*|promo\w*|newsletter|related|share|social|subscribe|paywall|caption|credit|byline-follow|sponsor\w*|recirc\w*|outbrain|taboola|bottom-of-article)($|[\s_-])/i
 
 type Kind = 'heading' | 'paragraph' | 'quote' | 'item'
-type Found = { kind: Kind; text: string } | { kind: 'image'; src: string; text: string }
+type Found = { kind: Kind; text: string } | { kind: 'image'; srcs: string[]; text: string }
 
 const NOT_A_PHOTO = /logo|icon|avatar|sprite|spacer|pixel|badge|emoji|placeholder/i
 const FIGURE_CLASS = /caption|figure|image|photo|media/i
+const MEDIA = 'img, video'
 
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim()
 
@@ -75,6 +77,17 @@ function visibleText(el: Element): string {
   return clean(copy.textContent ?? '')
 }
 
+function resolve(candidate: string | null | undefined, el: Element): string | null {
+  if (!candidate || candidate.startsWith('data:')) return null
+  try {
+    const pageBase = el.ownerDocument.querySelector('base[href]')?.getAttribute('href') ?? undefined
+    const url = new URL(candidate, pageBase)
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null
+  } catch {
+    return null
+  }
+}
+
 function imageSrc(img: Element): string | null {
   const srcset = (img.getAttribute('srcset') ?? img.getAttribute('data-srcset') ?? '')
     .split(',')
@@ -83,16 +96,26 @@ function imageSrc(img: Element): string | null {
     .sort((a, b) => parseFloat(b[1] ?? '0') - parseFloat(a[1] ?? '0'))
   const candidates = [img.getAttribute('src'), img.getAttribute('data-src'), img.getAttribute('data-original'), srcset[0]?.[0]]
   for (const candidate of candidates) {
-    if (!candidate || candidate.startsWith('data:')) continue
-    try {
-      const pageBase = img.ownerDocument.querySelector('base[href]')?.getAttribute('href') ?? undefined
-      const url = new URL(candidate, pageBase)
-      if (url.protocol === 'https:' || url.protocol === 'http:') return url.href
-    } catch {
-      continue
-    }
+    const src = resolve(candidate, img)
+    if (src) return src
   }
   return null
+}
+
+function videoSrc(video: Element): string | null {
+  const candidates = [video.getAttribute('src'), ...[...video.querySelectorAll('source')].map((s) => s.getAttribute('src'))]
+  for (const candidate of candidates) {
+    const src = resolve(candidate, video)
+    if (src) return src
+  }
+  return null
+}
+
+function mediaSrc(el: Element): string | null {
+  if (looksLikeJunkContainer(el)) return null
+  if (el.tagName.toLowerCase() === 'video') return videoSrc(el)
+  const src = imageSrc(el)
+  return src && isPhoto(el, src) ? src : null
 }
 
 function isPhoto(img: Element, src: string): boolean {
@@ -110,14 +133,16 @@ function captionText(el: Element | null): string {
     const own = clean(child.textContent ?? '')
     if (/credit/i.test(child.getAttribute('class') ?? '') || /^credit\b/i.test(own)) child.remove()
   }
-  for (const img of [...copy.querySelectorAll('img')]) img.remove()
+  for (const media of [...copy.querySelectorAll(MEDIA)]) media.remove()
   return visibleText(copy).replace(/\s*\bCredit(\.{3}|…|:).*$/i, '').trim()
 }
 
 function figureLike(el: Element, tag: string): boolean {
-  if (tag === 'figure') return el.querySelector('img') !== null
-  if (!CONTAINER_TAGS.has(tag) || !FIGURE_CLASS.test(el.getAttribute('class') ?? '')) return false
-  return el.querySelectorAll('img').length === 1 && visibleText(el).split(' ').length < 60
+  if (!el.querySelector(MEDIA)) return false
+  if (tag === 'figure') return true
+  if (!CONTAINER_TAGS.has(tag) || visibleText(el).split(' ').length >= 60) return false
+  const hasOwnCaption = [...el.children].some((c) => c.tagName.toLowerCase() === 'figcaption')
+  return hasOwnCaption || (FIGURE_CLASS.test(el.getAttribute('class') ?? '') && el.querySelectorAll(MEDIA).length === 1)
 }
 
 function linkDensity(el: Element, text: string): number {
@@ -131,19 +156,23 @@ function collect(root: Element): { found: Found[]; removed: number } {
 
   const visit = (el: Element) => {
     const tag = el.tagName.toLowerCase()
-    if (SKIP_TAGS.has(tag) || isHidden(el)) {
+    if (isHidden(el)) {
       if (clean(el.textContent ?? '')) removed++
       return
     }
-    if (tag === 'img' || figureLike(el, tag)) {
-      const img = tag === 'img' ? el : el.querySelector('img')!
-      const src = imageSrc(img)
-      if (src && isPhoto(img, src) && !looksLikeJunkContainer(img)) {
-        const caption = tag === 'img' ? '' : captionText(el.querySelector('figcaption') ?? el)
-        found.push({ kind: 'image', src, text: caption })
+    const single = tag === 'img' || tag === 'video'
+    if (single || figureLike(el, tag)) {
+      const items = single ? [el] : [...el.querySelectorAll(MEDIA)]
+      const srcs = [...new Set(items.map(mediaSrc).filter((s): s is string => s !== null))]
+      if (srcs.length > 0) {
+        found.push({ kind: 'image', srcs, text: single ? '' : captionText(el.querySelector('figcaption') ?? el) })
       } else {
         removed++
       }
+      return
+    }
+    if (SKIP_TAGS.has(tag)) {
+      if (clean(el.textContent ?? '')) removed++
       return
     }
     if (looksLikeJunkContainer(el)) {
@@ -172,7 +201,7 @@ function collect(root: Element): { found: Found[]; removed: number } {
   return { found, removed }
 }
 
-const identity = (f: Found) => (f.kind === 'image' ? f.src : f.text)
+const identity = (f: Found) => (f.kind === 'image' ? f.srcs.join(' ') : f.text)
 
 function dedupeAdjacent(found: Found[]): Found[] {
   return found.filter((f, i) => i === 0 || identity(f) !== identity(found[i - 1]))
@@ -180,7 +209,7 @@ function dedupeAdjacent(found: Found[]): Found[] {
 
 function serialize(found: Found[]): string {
   const prefix: Record<Kind, string> = { heading: '# ', paragraph: '', quote: '> ', item: '- ' }
-  return found.map((f) => (f.kind === 'image' ? imageLine(f.src, f.text) : prefix[f.kind] + f.text)).join('\n\n')
+  return found.map((f) => (f.kind === 'image' ? imageLine(f.srcs, f.text) : prefix[f.kind] + f.text)).join('\n\n')
 }
 
 function result(found: Found[], removed: number): CleanResult {
@@ -193,14 +222,49 @@ export function cleanSelection(html: string): CleanResult {
   return result(dedupeAdjacent(found), removed)
 }
 
-export function cleanPage(html: string, url: string): CleanResult {
+function parsePage(html: string, url: string): Document {
   const doc = new DOMParser().parseFromString(html, 'text/html')
   const base = doc.createElement('base')
   base.href = url
   doc.head.append(base)
+  return doc
+}
 
-  const fallback = cleanSelection(html)
+const MEDIA_LOOKAHEAD = 8
+const BEFORE_TEXT = Symbol('before the first paragraph')
+
+function weaveMedia(text: Found[], direct: Found[]): Found[] {
+  const keptText = new Set(text.map((f) => f.text))
+  const isKeptText = (f: Found) => f.kind !== 'image' && keptText.has(f.text)
+  const mediaAfter = new Map<string | typeof BEFORE_TEXT, Found[]>()
+  let anchor: string | typeof BEFORE_TEXT = BEFORE_TEXT
+  direct.forEach((f, i) => {
+    if (f.kind !== 'image') {
+      if (isKeptText(f)) anchor = f.text
+      return
+    }
+    const insideArticle = direct.slice(i + 1, i + 1 + MEDIA_LOOKAHEAD).some(isKeptText)
+    if (!insideArticle) return
+    mediaAfter.set(anchor, [...(mediaAfter.get(anchor) ?? []), f])
+  })
+  const woven = text.flatMap((f) => {
+    const media = mediaAfter.get(f.text) ?? []
+    mediaAfter.delete(f.text)
+    return [f, ...media]
+  })
+  return [...(mediaAfter.get(BEFORE_TEXT) ?? []), ...woven]
+}
+
+export function cleanPage(html: string, url: string): CleanResult {
+  const direct = collect(parsePage(html, url).body)
+  const directFound = dedupeAdjacent(direct.found)
+  const fallback = result(directFound, direct.removed)
+
+  const doc = parsePage(html, url)
   const headline = clean(doc.querySelector('h1')?.textContent ?? '')
+  for (const el of [...doc.body.querySelectorAll('*')]) {
+    if (SKIP_TAGS.has(el.tagName.toLowerCase()) || isHidden(el) || looksLikeJunkContainer(el)) el.remove()
+  }
   let article: ReturnType<Readability['parse']> = null
   try {
     article = new Readability(doc, { charThreshold: 200 }).parse()
@@ -210,17 +274,18 @@ export function cleanPage(html: string, url: string): CleanResult {
   if (!article?.content) return fallback
 
   const body = collect(new DOMParser().parseFromString(article.content, 'text/html').body)
-  const found = dedupeAdjacent(body.found)
+  const text = dedupeAdjacent(body.found.filter((f) => f.kind !== 'image'))
   const pageTitle = clean(article.title ?? '')
   const title = headline && pageTitle.includes(headline) ? headline : pageTitle || headline
   const summary = clean(article.excerpt ?? '')
-  const has = (text: string) => found.some((f) => f.text === text)
+  const has = (t: string) => text.some((f) => f.text === t)
   const header: Found[] = [
     ...(title && !has(title) ? [{ kind: 'heading' as const, text: title }] : []),
-    ...(summary.split(' ').length >= 8 && !has(summary) && !found[0]?.text.startsWith(summary.slice(0, 40))
+    ...(summary.split(' ').length >= 8 && !has(summary) && !text[0]?.text.startsWith(summary.slice(0, 40))
       ? [{ kind: 'paragraph' as const, text: summary }]
       : []),
   ]
-  const removed = Math.max(0, fallback.kept - found.length) + fallback.removed
-  return result([...header, ...found], removed)
+  const found = weaveMedia([...header, ...text], directFound)
+  const removed = Math.max(0, directFound.length - found.length) + direct.removed
+  return result(found, removed)
 }

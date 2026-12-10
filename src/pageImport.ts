@@ -2,27 +2,39 @@ export const PAGE_HASH = '#page='
 
 export type ImportedPage = { url: string; html: string }
 
-const BOOKMARKLET_SOURCE = `(async (app) => {
-  const live = [...document.querySelectorAll('img')];
-  const copy = document.documentElement.cloneNode(true);
-  [...copy.querySelectorAll('img')].forEach((img, i) => {
-    const src = live[i] && (live[i].currentSrc || live[i].src);
-    if (!src || src.startsWith('data:')) return;
-    img.setAttribute('src', src);
-    img.removeAttribute('srcset');
-    img.removeAttribute('sizes');
-  });
-  copy.querySelectorAll('script,style,noscript,svg,iframe,link,template,canvas,video,audio,source').forEach((el) => el.remove());
-  const json = JSON.stringify({ url: location.href, html: '<!doctype html>' + copy.outerHTML });
+export function snapshotPage(page: Document): string {
+  const live = [...page.querySelectorAll('img, video')] as (HTMLImageElement & HTMLVideoElement)[]
+  const copy = page.documentElement.cloneNode(true) as HTMLElement
+  ;[...copy.querySelectorAll('img, video')].forEach((el, i) => {
+    const source = live[i]
+    if (!source) return
+    if (el.tagName === 'IMG') {
+      const src = source.currentSrc || source.src
+      if (!src || src.startsWith('data:')) return
+      el.setAttribute('src', src)
+      el.removeAttribute('srcset')
+      el.removeAttribute('sizes')
+    } else {
+      const sources = [...source.querySelectorAll('source')].map((s) => (s as HTMLSourceElement).src)
+      const src = [source.currentSrc, source.src, ...sources].find((s) => s && /^https?:/.test(s))
+      if (src) el.setAttribute('src', src)
+    }
+  })
+  copy.querySelectorAll('script,style,noscript,svg,iframe,link,template,canvas,audio,source').forEach((el) => el.remove())
+  return '<!doctype html>' + copy.outerHTML
+}
+
+const SEND_SOURCE = `async (app, snapshot) => {
+  const json = JSON.stringify({ url: location.href, html: snapshot(document) });
   const zipped = new Uint8Array(await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
   let binary = '';
   for (let i = 0; i < zipped.length; i += 0x8000) binary += String.fromCharCode(...zipped.subarray(i, i + 0x8000));
   const encoded = btoa(binary).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
   window.open(app + '/${PAGE_HASH}' + encoded, 'speed-reader');
-})`
+}`
 
 export function bookmarkletHref(appOrigin: string): string {
-  return 'javascript:' + encodeURIComponent(`${BOOKMARKLET_SOURCE}(${JSON.stringify(appOrigin)})`)
+  return 'javascript:' + encodeURIComponent(`(${SEND_SOURCE})(${JSON.stringify(appOrigin)}, ${snapshotPage.toString()})`)
 }
 
 export async function decodePageHash(hash: string): Promise<ImportedPage | null> {

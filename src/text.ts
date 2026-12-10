@@ -14,9 +14,11 @@ export type TextBlock = {
   firstWord: number
 }
 
+export type Media = { type: 'image' | 'video'; src: string }
+
 export type ImageBlock = {
   kind: 'image'
-  src: string
+  media: Media[]
   caption: string
 }
 
@@ -106,10 +108,15 @@ const BLOCK_MARKERS: [RegExp, BlockKind][] = [
   [/^[-•*]\s+/, 'item'],
 ]
 
-const IMAGE_LINE = /^!\[([\s\S]*)\]\((https?:\/\/\S+)\)$/
+const IMAGE_LINE = /^!\[([\s\S]*)\]\((https?:\/\/\S+(?:\s+https?:\/\/\S+)*)\)$/
+const VIDEO_FILE = /\.(mp4|webm|mov|m4v)(\?|#|$)/i
 
-export function imageLine(src: string, caption: string): string {
-  return `![${caption}](${src})`
+export function mediaType(src: string): Media['type'] {
+  return VIDEO_FILE.test(src) ? 'video' : 'image'
+}
+
+export function imageLine(srcs: string[], caption: string): string {
+  return `![${caption}](${srcs.join(' ')})`
 }
 
 function splitBlocks(text: string): string[] {
@@ -126,7 +133,8 @@ export function parseDocument(text: string): ReaderDocument {
   for (const source of splitBlocks(text)) {
     const image = source.trim().match(IMAGE_LINE)
     if (image) {
-      blocks.push({ kind: 'image', src: image[2], caption: image[1].trim() })
+      const media = image[2].split(/\s+/).map((src) => ({ type: mediaType(src), src }))
+      blocks.push({ kind: 'image', media, caption: image[1].trim() })
       continue
     }
     const marker = BLOCK_MARKERS.find(([re]) => re.test(source.trimStart()))

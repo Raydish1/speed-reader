@@ -64,7 +64,15 @@ const ArticleBody = memo(function ArticleBody({ blocks }: { blocks: Block[] }) {
     if (block.kind === 'image') {
       return (
         <figure key={b} className="a-image">
-          <img src={block.src} alt={block.caption} loading="lazy" referrerPolicy="no-referrer" />
+          <div className="a-media" style={{ '--count': block.media.length } as React.CSSProperties}>
+            {block.media.map((m) =>
+              m.type === 'video' ? (
+                <video key={m.src} src={m.src} autoPlay loop muted playsInline preload="metadata" />
+              ) : (
+                <img key={m.src} src={m.src} alt="" loading="lazy" referrerPolicy="no-referrer" />
+              ),
+            )}
+          </div>
           {block.caption && <figcaption>{block.caption}</figcaption>}
         </figure>
       )

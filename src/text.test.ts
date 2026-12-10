@@ -87,8 +87,27 @@ describe('parseDocument', () => {
 
   it('keeps image lines as image blocks that are shown but not read', () => {
     const doc = parseDocument('Before.\n\n![A [rare] photo](https://img.example.com/a_(1).jpg)\n\n![x](javascript:alert(1))\n\nAfter.')
-    expect(doc.blocks[1]).toEqual({ kind: 'image', src: 'https://img.example.com/a_(1).jpg', caption: 'A [rare] photo' })
+    expect(doc.blocks[1]).toEqual({
+      kind: 'image',
+      media: [{ type: 'image', src: 'https://img.example.com/a_(1).jpg' }],
+      caption: 'A [rare] photo',
+    })
     expect(doc.blocks[2].kind).toBe('paragraph')
     expect(doc.tokens.map((t) => t.text)).toEqual(['Before.', '![x](javascript:alert(1))', 'After.'])
+  })
+
+  it('reads a group of photos and looping videos that share one caption', () => {
+    const doc = parseDocument('![Three views](https://a.com/1.jpg https://a.com/2.webp https://v.com/loop_480p.mp4)')
+    expect(doc.blocks).toEqual([
+      {
+        kind: 'image',
+        caption: 'Three views',
+        media: [
+          { type: 'image', src: 'https://a.com/1.jpg' },
+          { type: 'image', src: 'https://a.com/2.webp' },
+          { type: 'video', src: 'https://v.com/loop_480p.mp4' },
+        ],
+      },
+    ])
   })
 })
