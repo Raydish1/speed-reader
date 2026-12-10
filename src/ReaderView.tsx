@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { ArticleView } from './ArticleView'
 import { HIGHLIGHT_COLORS, type Settings } from './settings'
 import type { Reader } from './useReader'
@@ -12,11 +12,21 @@ type Props = {
 }
 
 export function ReaderView({ reader, settings, onBack, children }: Props) {
+  const pageScroll = useRef(0)
+  const rememberScroll = () => {
+    if (!reader.playing) pageScroll.current = window.scrollY
+  }
+
+  useLayoutEffect(() => {
+    if (!reader.playing) window.scrollTo(0, pageScroll.current)
+  }, [reader.playing])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement && e.target.type !== 'range') return
       if (e.code === 'Space') {
         e.preventDefault()
+        rememberScroll()
         reader.toggle()
       } else if (e.key === 'r' || e.key === 'R') {
         reader.restart()
@@ -37,7 +47,7 @@ export function ReaderView({ reader, settings, onBack, children }: Props) {
   const count = `${reader.position.toLocaleString()} / ${reader.tokens.length.toLocaleString()}`
 
   return (
-    <main className={reader.playing ? 'reader playing' : 'reader'}>
+    <main className={reader.playing ? 'reader playing' : 'reader'} onClickCapture={rememberScroll}>
       <div className={showArticle ? 'focus with-article' : 'focus'}>
         <WordDisplay reader={reader} settings={settings} />
 
