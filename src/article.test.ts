@@ -111,3 +111,40 @@ describe('cleanPage', () => {
     expect(page.text).not.toMatch(/Home|World|Advertisement|Sign up|© 2026|Privacy/)
   })
 })
+
+describe('page-level classes', () => {
+  it('does not mistake page wrappers flagged as sponsored or ad-supported for clutter', () => {
+    const html = `<html class="has-ads"><body class="story has-sponsorship"><main class="promo-enabled"><article class="story ad-supported">
+      <h1>Courts side with workers</h1>
+      ${'<p>Workers displaced by new software have won several cases in court this year, according to lawyers who follow labor law.</p>'.repeat(5)}
+      <div class="bucketwrap image"><img src="https://media.example.org/court.jpg"><div class="caption">Outside the courthouse.</div></div>
+      ${'<p>Employees say they still worry about their jobs, even as judges rule against companies that fire them without cause.</p>'.repeat(5)}
+      <div class="sponsor-message"><p>Support comes from our sponsors and listeners like you.</p></div>
+    </article></main></body></html>`
+    const page = cleanPage(html, 'https://news.example.org/story')
+    expect(page.text).toContain('![Outside the courthouse.](https://media.example.org/court.jpg)')
+    expect(page.text).not.toContain('Support comes from')
+    expect(cleanSelection(html).text).toContain('https://media.example.org/court.jpg')
+  })
+})
+
+describe('NPR-style photos', () => {
+  it('keeps the caption from a credit-caption box, drops credits and caption toggles, and skips byline headshots', () => {
+    const html = `<html><body><article>
+      <div class="byline"><div class="byline__photo"><img src="https://media.example.org/reporter.jpg" alt="Photo of the reporter"></div><p>By A. Reporter</p></div>
+      ${'<p>Workers displaced by new software have won several cases in court this year, according to lawyers who follow labor law.</p>'.repeat(4)}
+      <div class="bucketwrap image large">
+        <div class="imagewrap"><picture><img src="https://media.example.org/airport.jpg" alt="Travelers"></picture></div>
+        <div class="credit-caption">
+          <div class="caption-wrap"><div class="caption"><p>Travelers walk past an advertisement at the airport.<b class="credit">Jane Doe/Agency</b><b class="hide-caption"><b>hide caption</b></b></p></div></div>
+          <button class="toggle-caption"><b>toggle caption</b><abbr>i</abbr></button>
+          <span class="credit">Jane Doe/Agency</span>
+        </div>
+      </div>
+      ${'<p>Employees say they still worry about their jobs, even as judges rule against companies that fire them without cause.</p>'.repeat(4)}
+    </article></body></html>`
+    const text = cleanPage(html, 'https://news.example.org/story').text
+    expect(text).toContain('![Travelers walk past an advertisement at the airport.](https://media.example.org/airport.jpg)')
+    expect(text).not.toMatch(/reporter\.jpg|Jane Doe|hide caption|toggle caption/)
+  })
+})

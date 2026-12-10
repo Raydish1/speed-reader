@@ -41,7 +41,9 @@ const JUNK_ATTR = /(^|[\s_-])(ad|ads|advert\w*|promo\w*|newsletter|related|share
 type Kind = 'heading' | 'paragraph' | 'quote' | 'item'
 type Found = { kind: Kind; text: string } | { kind: 'image'; srcs: string[]; text: string }
 
-const NOT_A_PHOTO = /logo|icon|avatar|sprite|spacer|pixel|badge|emoji|placeholder/i
+const NOT_A_PHOTO = /logo|icon|avatar|headshot|sprite|spacer|pixel|badge|emoji|placeholder/i
+const CREDIT_CLASS = /(^|\s)([\w-]*[-_])?credits?(\s|$)/i
+const CAPTION_CONTROL = /^((hide|show|toggle) caption|enlarge this image|i)$/i
 const FIGURE_CLASS = /caption|figure|image|photo|media/i
 const MEDIA = 'img, video'
 
@@ -59,7 +61,10 @@ function isHidden(el: Element): boolean {
   return el.getAttribute('aria-hidden') === 'true' || el.hasAttribute('hidden') || /display:\s*none/i.test(el.getAttribute('style') ?? '')
 }
 
+const PAGE_WRAPPERS = new Set(['html', 'body', 'main', 'article'])
+
 function looksLikeJunkContainer(el: Element): boolean {
+  if (PAGE_WRAPPERS.has(el.tagName.toLowerCase())) return false
   const attrs = `${el.id} ${el.getAttribute('class') ?? ''} ${el.getAttribute('data-testid') ?? ''} ${el.getAttribute('role') ?? ''}`
   return JUNK_ATTR.test(attrs) || /complementary|banner|navigation/.test(el.getAttribute('role') ?? '')
 }
@@ -112,7 +117,7 @@ function videoSrc(video: Element): string | null {
 }
 
 function mediaSrc(el: Element): string | null {
-  if (looksLikeJunkContainer(el)) return null
+  if (looksLikeJunkContainer(el) || el.closest('[class*="byline"]')) return null
   if (el.tagName.toLowerCase() === 'video') return videoSrc(el)
   const src = imageSrc(el)
   return src && isPhoto(el, src) ? src : null
@@ -131,7 +136,7 @@ function captionText(el: Element | null): string {
   const copy = el.cloneNode(true) as Element
   for (const child of [...copy.querySelectorAll('*')]) {
     const own = clean(child.textContent ?? '')
-    if (/credit/i.test(child.getAttribute('class') ?? '') || /^credit\b/i.test(own)) child.remove()
+    if (CREDIT_CLASS.test(child.getAttribute('class') ?? '') || /^credit\b/i.test(own) || CAPTION_CONTROL.test(own)) child.remove()
   }
   for (const media of [...copy.querySelectorAll(MEDIA)]) media.remove()
   return visibleText(copy).replace(/\s*\bCredit(\.{3}|…|:).*$/i, '').trim()
