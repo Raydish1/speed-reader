@@ -203,3 +203,27 @@ input[type='range']::-moz-range-thumb {
 .fonts { display: flex; flex-wrap: wrap; gap: 8px; }
 .font-btn { background: var(--subtle); border-color: transparent; font-size: 13px; height: 34px; }
 .font-btn[aria-pressed='true'] { background: var(--primary); color: var(--primary-fg); }
+
+.drop {
+  margin-top: 24px;
+  padding: 28px 16px;
+  border: 2px dashed var(--border);
+  border-radius: 10px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.drop:hover, .drop.dragging { border-color: var(--muted); background: var(--subtle); }
+.drop p { margin: 8px 0 0; font-size: 14px; }
+.error { color: #ef4444; }
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0 16px;
+  font-size: 12px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.divider::before, .divider::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
