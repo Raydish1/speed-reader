@@ -3,8 +3,16 @@ export const PAGE_HASH = '#page='
 export type ImportedPage = { url: string; html: string }
 
 const BOOKMARKLET_SOURCE = `(async (app) => {
+  const live = [...document.querySelectorAll('img')];
   const copy = document.documentElement.cloneNode(true);
-  copy.querySelectorAll('script,style,noscript,svg,iframe,link,template,canvas,video,audio,picture,img,source').forEach((el) => el.remove());
+  [...copy.querySelectorAll('img')].forEach((img, i) => {
+    const src = live[i] && (live[i].currentSrc || live[i].src);
+    if (!src || src.startsWith('data:')) return;
+    img.setAttribute('src', src);
+    img.removeAttribute('srcset');
+    img.removeAttribute('sizes');
+  });
+  copy.querySelectorAll('script,style,noscript,svg,iframe,link,template,canvas,video,audio,source').forEach((el) => el.remove());
   const json = JSON.stringify({ url: location.href, html: '<!doctype html>' + copy.outerHTML });
   const zipped = new Uint8Array(await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
   let binary = '';

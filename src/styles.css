@@ -301,3 +301,13 @@ details p { margin: 10px 0 0; font-size: 15px; line-height: 1.6; }
   color: var(--primary-fg);
   border-color: var(--primary);
 }
+.article .a-image { margin: 18px 0; }
+.article .a-image img { display: block; max-width: 100%; max-height: 420px; width: auto; height: auto; margin: 0 auto; border-radius: 6px; }
+.article .a-image figcaption {
+  margin-top: 6px;
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.article .a-image figcaption { text-align: center; }
