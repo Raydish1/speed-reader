@@ -8,7 +8,7 @@ import { PasteBox } from './PasteBox'
 import { ReaderView } from './ReaderView'
 import { SettingsPanel } from './SettingsPanel'
 import { useSettings } from './settings'
-import { parseDocument, totalSeconds } from './text'
+import { parseDocument, totalSeconds, type PauseMultipliers } from './text'
 import { useReader } from './useReader'
 import { formatTime } from './WordDisplay'
 
@@ -16,7 +16,11 @@ export function App() {
   const [settings, update] = useSettings()
   const [draft, setDraft] = useState('')
   const [text, setText] = useState<string | null>(null)
-  const reader = useReader(text ?? '', settings.wpm, settings.sentencePause, settings.commaPause)
+  const pauses: PauseMultipliers = useMemo(
+    () => ({ comma: settings.commaPause, sentence: settings.sentencePause, paragraph: settings.paragraphPause }),
+    [settings.commaPause, settings.sentencePause, settings.paragraphPause],
+  )
+  const reader = useReader(text ?? '', settings.wpm, pauses)
   const deferredDraft = useDeferredValue(draft)
   const draftTokens = useMemo(() => parseDocument(deferredDraft).tokens, [deferredDraft])
   const [importError, setImportError] = useState<string | null>(null)
@@ -61,10 +65,7 @@ export function App() {
           {draftTokens.length > 0 && (
             <p className="muted center small estimate">
               {draftTokens.length.toLocaleString()} words · about{' '}
-              {formatTime(totalSeconds(draftTokens, settings.wpm, {
-                sentence: settings.sentencePause,
-                comma: settings.commaPause,
-              }))} at {settings.wpm} WPM
+              {formatTime(totalSeconds(draftTokens, settings.wpm, pauses))} at {settings.wpm} WPM
             </p>
           )}
           <div className="row center">

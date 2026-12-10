@@ -69,6 +69,11 @@ export function SettingsPanel({ settings, update }: { settings: Settings; update
         onChange={(v) => update('commaPause', v)}
       />
       <Slider
+        label="Paragraph Pause" value={settings.paragraphPause} display={`${settings.paragraphPause}x`}
+        min={1} max={10} step={0.5} marks={['1x', '10x']}
+        onChange={(v) => update('paragraphPause', v)}
+      />
+      <Slider
         label="Letter Spacing" value={settings.letterSpacing} display={`${settings.letterSpacing.toFixed(2)}em`}
         min={-0.1} max={0.3} step={0.01} marks={['Tight', 'Wide']}
         onChange={(v) => update('letterSpacing', v)}

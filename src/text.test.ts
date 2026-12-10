@@ -6,7 +6,7 @@ const wordsOf = (b: Block) => (b.kind === 'image' ? [] : b.words)
 const tokenize = (s: string) => parseDocument(s).tokens
 
 const words = (s: string) => tokenize(s).map((t) => t.text)
-const ends = (s: string) => tokenize(s).filter((t) => t.pause === 'sentence').map((t) => t.text)
+const ends = (s: string) => tokenize(s).filter((t) => t.pause === 'sentence' || t.pause === 'paragraph').map((t) => t.text)
 const commas = (s: string) => tokenize(s).filter((t) => t.pause === 'comma').map((t) => t.text)
 
 describe('tokenize', () => {
@@ -37,15 +37,15 @@ describe('dashes', () => {
   const pauses = (s: string) => tokenize(s).map((t) => `${t.text}:${t.pause}`)
 
   it('pauses like a period at an em dash, keeping the dash on the word before it', () => {
-    expect(pauses('He paused—then left town')).toEqual(['He:none', 'paused—:sentence', 'then:none', 'left:none', 'town:sentence'])
-    expect(pauses('He paused -- then left town')).toEqual(['He:none', 'paused:sentence', 'then:none', 'left:none', 'town:sentence'])
-    expect(pauses('He paused – then left town')).toEqual(['He:none', 'paused:sentence', 'then:none', 'left:none', 'town:sentence'])
-    expect(pauses('“But—” she said')).toEqual(['"But—":sentence', 'she:none', 'said:sentence'])
+    expect(pauses('He paused—then left town')).toEqual(['He:none', 'paused—:sentence', 'then:none', 'left:none', 'town:paragraph'])
+    expect(pauses('He paused -- then left town')).toEqual(['He:none', 'paused:sentence', 'then:none', 'left:none', 'town:paragraph'])
+    expect(pauses('He paused – then left town')).toEqual(['He:none', 'paused:sentence', 'then:none', 'left:none', 'town:paragraph'])
+    expect(pauses('“But—” she said')).toEqual(['"But—":sentence', 'she:none', 'said:paragraph'])
   })
 
   it('does not pause at hyphens, slashes or number ranges', () => {
     expect(pauses('a well-known and/or 1990–2000 era')).toEqual([
-      'a:none', 'well:none', 'known:none', 'and:none', 'or:none', '1990:none', '2000:none', 'era:sentence',
+      'a:none', 'well:none', 'known:none', 'and:none', 'or:none', '1990:none', '2000:none', 'era:paragraph',
     ])
   })
 
@@ -76,10 +76,10 @@ describe('timing', () => {
     expect(rampedWpm(300, 5)).toBeGreaterThan(90)
   })
 
-  it('applies sentence and comma pause multipliers to the estimate', () => {
-    const pauses = { sentence: 2, comma: 1.5 }
-    expect(totalSeconds(tokenize('One, two. Three'), 300, pauses)).toBeCloseTo(1.1)
-    expect(totalSeconds(tokenize('One, two. Three'), 300, { sentence: 1, comma: 1 })).toBeCloseTo(0.6)
+  it('applies comma, sentence and paragraph pause multipliers to the estimate', () => {
+    const pauses = { comma: 1.5, sentence: 2, paragraph: 3 }
+    expect(totalSeconds(tokenize('One, two. Three'), 300, pauses)).toBeCloseTo(1.3)
+    expect(totalSeconds(tokenize('One, two. Three'), 300, { comma: 1, sentence: 1, paragraph: 1 })).toBeCloseTo(0.6)
   })
 })
 
@@ -104,9 +104,13 @@ describe('parseDocument', () => {
     expect(wordsOf(doc.blocks[0])).toEqual(['A', 'well-known', '“quote”'])
   })
 
-  it('pauses at the end of every block, even without punctuation', () => {
-    const doc = parseDocument('# Heading\n\nBody text')
-    expect(doc.tokens.map((t) => t.pause)).toEqual(['sentence', 'none', 'sentence'])
+  it('pauses for a paragraph at the end of every block, even without punctuation', () => {
+    const doc = parseDocument('# Heading\n\nBody text. More')
+    expect(doc.tokens.map((t) => t.pause)).toEqual(['paragraph', 'none', 'sentence', 'paragraph'])
+  })
+
+  it('keeps the paragraph pause when the next paragraph starts with a dash', () => {
+    expect(parseDocument('First ends\n\n— Second').tokens.map((t) => t.pause)).toEqual(['none', 'paragraph', 'paragraph'])
   })
 
   it('keeps image lines as image blocks that are shown but not read', () => {

@@ -1,4 +1,4 @@
-export type Pause = 'none' | 'comma' | 'sentence'
+export type Pause = 'none' | 'comma' | 'sentence' | 'paragraph'
 
 export type Token = {
   text: string
@@ -151,7 +151,8 @@ export function parseDocument(text: string): ReaderDocument {
     for (const raw of words) {
       const normalized = normalize(raw)
       if (DASH_ONLY.test(normalized)) {
-        if (tokens.length > 0) tokens[tokens.length - 1].pause = 'sentence'
+        const previous = tokens.at(-1)
+        if (previous && previous.pause !== 'paragraph') previous.pause = 'sentence'
         wordCount++
         continue
       }
@@ -165,7 +166,7 @@ export function parseDocument(text: string): ReaderDocument {
       )
       wordCount++
     }
-    if (tokens.length > 0) tokens[tokens.length - 1].pause = 'sentence'
+    if (tokens.length > 0) tokens[tokens.length - 1].pause = 'paragraph'
   }
 
   return { blocks, tokens }

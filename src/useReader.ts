@@ -1,16 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { RAMP_WORDS, delayMs, parseDocument, rampedWpm, totalSeconds, type PauseMultipliers } from './text'
 
-export function useReader(text: string, wpm: number, sentencePause: number, commaPause: number) {
+export function useReader(text: string, wpm: number, pauses: PauseMultipliers) {
   const doc = useMemo(() => parseDocument(text), [text])
   const tokens = doc.tokens
   const [index, setIndex] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [runStart, setRunStart] = useState(0)
-  const pauses: PauseMultipliers = useMemo(
-    () => ({ sentence: sentencePause, comma: commaPause }),
-    [sentencePause, commaPause],
-  )
 
   useEffect(() => {
     setIndex(0)
