@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { About } from './About'
 import { FileDrop } from './FileDrop'
 import { ReaderView } from './ReaderView'
 import { SettingsPanel } from './SettingsPanel'
@@ -22,8 +23,8 @@ export function App() {
 
       {text === null ? (
         <main className="home">
-          <h1>Free Online Speed Reading Tool</h1>
-          <p className="muted center">Read at light speed</p>
+          <h1>Free online speed reading</h1>
+          <p className="muted center">One word at a time, at the speed you choose.</p>
           <FileDrop onText={setDraft} />
           <div className="divider"><span>Or paste text below</span></div>
           <textarea value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Paste your text here..." />
@@ -33,6 +34,7 @@ export function App() {
             </button>
             <button className="btn lg" disabled={!draft} onClick={() => setDraft('')}>Clear</button>
           </div>
+          <About />
         </main>
       ) : (
         <ReaderView reader={reader} settings={settings} onBack={() => setText(null)}>

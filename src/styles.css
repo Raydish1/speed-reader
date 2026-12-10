@@ -227,3 +227,13 @@ input[type='range']::-moz-range-thumb {
   color: var(--muted);
 }
 .divider::before, .divider::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
+
+.about { margin-top: 64px; }
+.about h2 { font-size: 22px; font-weight: 600; text-align: center; margin: 48px 0 20px; }
+.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+.card { border: 1px solid var(--border); border-radius: 10px; padding: 20px; }
+.card h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+.card p { margin: 0; font-size: 14px; line-height: 1.55; }
+details { border-bottom: 1px solid var(--border); padding: 14px 0; }
+summary { cursor: pointer; font-weight: 500; }
+details p { margin: 10px 0 0; font-size: 15px; line-height: 1.6; }
