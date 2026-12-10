@@ -135,6 +135,7 @@ export function cleanPage(html: string, url: string): CleanResult {
   doc.head.append(base)
 
   const fallback = cleanSelection(html)
+  const headline = clean(doc.querySelector('h1')?.textContent ?? '')
   let article: ReturnType<Readability['parse']> = null
   try {
     article = new Readability(doc, { charThreshold: 200 }).parse()
@@ -145,7 +146,8 @@ export function cleanPage(html: string, url: string): CleanResult {
 
   const body = collect(new DOMParser().parseFromString(article.content, 'text/html').body)
   const found = dedupeAdjacent(body.found)
-  const title = clean(article.title ?? '')
+  const pageTitle = clean(article.title ?? '')
+  const title = headline && pageTitle.includes(headline) ? headline : pageTitle || headline
   const summary = clean(article.excerpt ?? '')
   const has = (text: string) => found.some((f) => f.text === text)
   const header: Found[] = [

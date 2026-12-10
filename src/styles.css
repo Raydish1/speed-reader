@@ -283,3 +283,21 @@ details p { margin: 10px 0 0; font-size: 15px; line-height: 1.6; }
 .article span { cursor: pointer; border-radius: 3px; }
 .article span:hover { background: var(--subtle); }
 .article .w-current { background: var(--hl); color: #fff; box-shadow: 0 0 0 2px var(--hl); }
+
+.bookmarklet {
+  margin-top: 40px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  text-align: center;
+}
+.bookmarklet p { margin: 12px auto 0; max-width: 480px; line-height: 1.5; }
+.bookmarklet-btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  cursor: grab;
+  background: var(--primary);
+  color: var(--primary-fg);
+  border-color: var(--primary);
+}

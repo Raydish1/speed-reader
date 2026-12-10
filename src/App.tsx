@@ -1,6 +1,9 @@
-import { useDeferredValue, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { About } from './About'
+import { cleanPage } from './article'
+import { Bookmarklet } from './Bookmarklet'
 import { FileDrop } from './FileDrop'
+import { decodePageHash } from './pageImport'
 import { PasteBox } from './PasteBox'
 import { ReaderView } from './ReaderView'
 import { SettingsPanel } from './SettingsPanel'
@@ -16,6 +19,27 @@ export function App() {
   const reader = useReader(text ?? '', settings.wpm, settings.sentencePause, settings.commaPause)
   const deferredDraft = useDeferredValue(draft)
   const draftTokens = useMemo(() => parseDocument(deferredDraft).tokens, [deferredDraft])
+  const [importError, setImportError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const importFromHash = async () => {
+      const page = await decodePageHash(window.location.hash)
+      if (!page) return
+      history.replaceState(null, '', window.location.pathname)
+      const article = cleanPage(page.html, page.url)
+      if (!article.text) {
+        setImportError(`Couldn't find an article on ${new URL(page.url).hostname}. Try selecting it and pasting instead.`)
+        setText(null)
+        return
+      }
+      setImportError(null)
+      setDraft(article.text)
+      setText(article.text)
+    }
+    importFromHash()
+    window.addEventListener('hashchange', importFromHash)
+    return () => window.removeEventListener('hashchange', importFromHash)
+  }, [])
 
   return (
     <>
@@ -30,6 +54,7 @@ export function App() {
         <main className="home">
           <h1>Free online speed reading</h1>
           <p className="muted center">One word at a time, at the speed you choose.</p>
+          {importError && <p className="paste-note small error">{importError}</p>}
           <FileDrop onText={setDraft} />
           <div className="divider"><span>Or paste text below</span></div>
           <PasteBox value={draft} onChange={setDraft} />
@@ -48,6 +73,7 @@ export function App() {
             </button>
             <button className="btn lg" disabled={!draft} onClick={() => setDraft('')}>Clear</button>
           </div>
+          <Bookmarklet />
           <About />
         </main>
       ) : (
