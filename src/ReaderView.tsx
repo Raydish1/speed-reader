@@ -22,9 +22,9 @@ export function ReaderView({ reader, settings, onBack, children }: Props) {
       } else if (e.key === 'Escape') {
         if (reader.playing) reader.pause()
         else onBack()
-      } else if (e.key === 'ArrowLeft' && !(e.target instanceof HTMLInputElement)) {
-        if (reader.playing) reader.skipBack(15)
-        else reader.skipBack(e.shiftKey ? 100 : 10)
+      } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !(e.target instanceof HTMLInputElement)) {
+        const step = reader.playing ? 15 : e.shiftKey ? 100 : 10
+        reader.skip(e.key === 'ArrowLeft' ? -step : step)
       }
     }
     window.addEventListener('keydown', onKey)
@@ -52,8 +52,8 @@ export function ReaderView({ reader, settings, onBack, children }: Props) {
       </div>
       {canSkipBack && (
         <div className="row center">
-          <button className="btn" onClick={() => reader.skipBack(100)}>⟲ −100</button>
-          <button className="btn" onClick={() => reader.skipBack(10)}>⟲ −10</button>
+          <button className="btn" onClick={() => reader.skip(-100)}>⟲ −100</button>
+          <button className="btn" onClick={() => reader.skip(-10)}>⟲ −10</button>
         </div>
       )}
 
@@ -62,7 +62,7 @@ export function ReaderView({ reader, settings, onBack, children }: Props) {
       <p className="muted center small shortcuts">
         <span>Space: Play/Pause</span>
         <span>R: Restart</span>
-        <span>←: Back 15 while playing, 10 when paused (Shift: 100)</span>
+        <span>← / →: Skip 15 while playing, 10 when paused (Shift: 100)</span>
         <span>Esc: Back</span>
       </p>
     </main>

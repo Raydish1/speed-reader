@@ -45,13 +45,14 @@ export function useReader(text: string, wpm: number, sentencePause: number, comm
     setIndex(0)
   }, [])
 
-  const skipBack = useCallback(
-    (n: number) => {
-      const target = Math.max(0, index - n)
+  const skip = useCallback(
+    (delta: number) => {
+      const lastWord = Math.max(0, tokens.length - 1)
+      const target = Math.max(0, Math.min(index + delta, Math.max(index, lastWord)))
       setIndex(target)
       setRunStart((start) => Math.min(start, target - RAMP_WORDS))
     },
-    [index],
+    [index, tokens.length],
   )
 
   return {
@@ -70,7 +71,7 @@ export function useReader(text: string, wpm: number, sentencePause: number, comm
     pause,
     toggle,
     restart,
-    skipBack,
+    skip,
   }
 }
 

@@ -9,7 +9,7 @@ A free, private RSVP (Rapid Serial Visual Presentation) speed reader that runs e
 - Hyphenated and slashed compounds split into separate words. URLs, emails, dates and times stay whole.
 - Font, font size, letter spacing, focus position and highlight color are configurable and saved in local storage.
 - Light and dark themes.
-- Keyboard shortcuts: `Space` plays or pauses, `R` restarts, `Esc` goes back, `←` rewinds 15 words while playing, or 10 when paused (`Shift+←` skips 100).
+- Keyboard shortcuts: `Space` plays or pauses, `R` restarts, `Esc` goes back, `←` and `→` skip back or forward 15 words while playing, or 10 when paused (hold `Shift` for 100).
 
 ## Development
 
