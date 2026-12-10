@@ -25,7 +25,7 @@ export function App() {
     const importFromHash = async () => {
       const page = await decodePageHash(window.location.hash)
       if (!page) return
-      history.replaceState(null, '', window.location.pathname)
+      history.replaceState(null, '', window.location.pathname + window.location.search)
       const article = cleanPage(page.html, page.url)
       if (!article.text) {
         setImportError(`Couldn't find an article on ${new URL(page.url).hostname}. Try selecting it and pasting instead.`)
