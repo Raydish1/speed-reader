@@ -4,7 +4,7 @@ import { FileDrop } from './FileDrop'
 import { ReaderView } from './ReaderView'
 import { SettingsPanel } from './SettingsPanel'
 import { useSettings } from './settings'
-import { tokenize, totalSeconds } from './text'
+import { parseDocument, totalSeconds } from './text'
 import { useReader } from './useReader'
 import { formatTime } from './WordDisplay'
 
@@ -14,7 +14,7 @@ export function App() {
   const [text, setText] = useState<string | null>(null)
   const reader = useReader(text ?? '', settings.wpm, settings.sentencePause, settings.commaPause)
   const deferredDraft = useDeferredValue(draft)
-  const draftTokens = useMemo(() => tokenize(deferredDraft), [deferredDraft])
+  const draftTokens = useMemo(() => parseDocument(deferredDraft).tokens, [deferredDraft])
 
   return (
     <>

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { rampedWpm, splitPivot, tokenize, totalSeconds } from './text'
+import { parseDocument, rampedWpm, splitPivot, totalSeconds } from './text'
+
+const tokenize = (s: string) => parseDocument(s).tokens
 
 const words = (s: string) => tokenize(s).map((t) => t.text)
 const ends = (s: string) => tokenize(s).filter((t) => t.pause === 'sentence').map((t) => t.text)
@@ -50,7 +52,34 @@ describe('timing', () => {
 
   it('applies sentence and comma pause multipliers to the estimate', () => {
     const pauses = { sentence: 2, comma: 1.5 }
-    expect(totalSeconds(tokenize('One, two. Three'), 300, pauses)).toBeCloseTo(0.9)
+    expect(totalSeconds(tokenize('One, two. Three'), 300, pauses)).toBeCloseTo(1.1)
     expect(totalSeconds(tokenize('One, two. Three'), 300, { sentence: 1, comma: 1 })).toBeCloseTo(0.6)
+  })
+})
+
+describe('parseDocument', () => {
+  it('splits blocks on blank lines and reads heading, quote and list markers', () => {
+    const doc = parseDocument('# Big News\n\nFirst para\nstill first.\n\n> A quote\n\n- an item')
+    expect(doc.blocks.map((b) => [b.kind, b.words.join(' ')])).toEqual([
+      ['heading', 'Big News'],
+      ['paragraph', 'First para still first.'],
+      ['quote', 'A quote'],
+      ['item', 'an item'],
+    ])
+  })
+
+  it('treats single lines as blocks when the text has no blank lines', () => {
+    expect(parseDocument('Line one\nLine two').blocks.map((b) => b.words)).toEqual([['Line', 'one'], ['Line', 'two']])
+  })
+
+  it('maps split tokens back to the original word and keeps its original spelling', () => {
+    const doc = parseDocument('A well-known “quote”')
+    expect(doc.tokens.map((t) => [t.text, t.word])).toEqual([['A', 0], ['well', 1], ['known', 1], ['"quote"', 2]])
+    expect(doc.blocks[0].words).toEqual(['A', 'well-known', '“quote”'])
+  })
+
+  it('pauses at the end of every block, even without punctuation', () => {
+    const doc = parseDocument('# Heading\n\nBody text')
+    expect(doc.tokens.map((t) => t.pause)).toEqual(['sentence', 'none', 'sentence'])
   })
 })

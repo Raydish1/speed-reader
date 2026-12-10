@@ -3,6 +3,20 @@ export type Pause = 'none' | 'comma' | 'sentence'
 export type Token = {
   text: string
   pause: Pause
+  word: number
+}
+
+export type BlockKind = 'heading' | 'paragraph' | 'quote' | 'item'
+
+export type Block = {
+  kind: BlockKind
+  words: string[]
+  firstWord: number
+}
+
+export type ReaderDocument = {
+  blocks: Block[]
+  tokens: Token[]
 }
 
 export type PauseMultipliers = Record<Exclude<Pause, 'none'>, number>
@@ -78,17 +92,45 @@ function normalize(text: string): string {
     .replace(/--+/g, '—')
 }
 
-export function tokenize(text: string): Token[] {
-  return normalize(text)
-    .split(/\s+/)
-    .filter(Boolean)
-    .flatMap((raw) => {
-      const parts = splitJoined(raw)
-      return parts.map((part, i) => ({
-        text: part,
-        pause: i === parts.length - 1 ? pauseAfter(part) : 'none',
-      }))
-    })
+const BLOCK_MARKERS: [RegExp, BlockKind][] = [
+  [/^#{1,6}\s+/, 'heading'],
+  [/^>\s*/, 'quote'],
+  [/^[-•*]\s+/, 'item'],
+]
+
+function splitBlocks(text: string): string[] {
+  const trimmed = text.trim()
+  const separator = /\n\s*\n/.test(trimmed) ? /\n\s*\n/ : /\n/
+  return trimmed.split(separator).filter((b) => b.trim())
+}
+
+export function parseDocument(text: string): ReaderDocument {
+  const blocks: Block[] = []
+  const tokens: Token[] = []
+  let wordCount = 0
+
+  for (const source of splitBlocks(text)) {
+    const marker = BLOCK_MARKERS.find(([re]) => re.test(source.trimStart()))
+    const body = marker ? source.trimStart().replace(marker[0], '') : source
+    const words = body.split(/\s+/).filter(Boolean)
+    if (words.length === 0) continue
+
+    blocks.push({ kind: marker?.[1] ?? 'paragraph', words, firstWord: wordCount })
+    for (const raw of words) {
+      const parts = splitJoined(normalize(raw))
+      parts.forEach((part, i) =>
+        tokens.push({
+          text: part,
+          pause: i === parts.length - 1 ? pauseAfter(part) : 'none',
+          word: wordCount,
+        }),
+      )
+      wordCount++
+    }
+    tokens[tokens.length - 1].pause = 'sentence'
+  }
+
+  return { blocks, tokens }
 }
 
 function pivotIndex(letterCount: number): number {
