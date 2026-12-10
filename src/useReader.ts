@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { delayMs, rampedWpm, tokenize, totalSeconds, type PauseMultipliers } from './text'
+import { RAMP_WORDS, delayMs, rampedWpm, tokenize, totalSeconds, type PauseMultipliers } from './text'
 
 export function useReader(text: string, wpm: number, sentencePause: number, commaPause: number) {
   const tokens = useMemo(() => tokenize(text), [text])
@@ -45,7 +45,14 @@ export function useReader(text: string, wpm: number, sentencePause: number, comm
     setIndex(0)
   }, [])
 
-  const skipBack = useCallback((n: number) => setIndex((i) => Math.max(0, i - n)), [])
+  const skipBack = useCallback(
+    (n: number) => {
+      const target = Math.max(0, index - n)
+      setIndex(target)
+      setRunStart((start) => Math.min(start, target - RAMP_WORDS))
+    },
+    [index],
+  )
 
   return {
     tokens,
