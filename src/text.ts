@@ -1,0 +1,126 @@
+export type Token = {
+  text: string
+  sentenceEnd: boolean
+}
+
+export type PivotParts = {
+  before: string
+  pivot: string
+  after: string
+}
+
+const ABBREVIATIONS = new Set(
+  (
+    'mr mrs ms dr prof sr jr rev hon gov pres gen col lt sgt capt cmdr adm etc vs approx dept est vol no fig ch pg pp ' +
+    'ed eds trans ie eg cf viz al et jan feb mar apr jun jul aug sep sept oct nov dec oz lb lbs ft in yd mi kg km cm mm m ' +
+    'inc corp ltd co ave st rd blvd apt tel fax'
+  ).split(' '),
+)
+
+const UNSPLITTABLE = [
+  /^https?:\/\//i,
+  /^www\./i,
+  /\.[a-z]{2,6}(\/|$)/i,
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+  /^\d{1,2}[-/]\d{1,2}[-/]\d{2,4}$/,
+  /^\d{4}[-/]\d{1,2}[-/]\d{1,2}$/,
+  /^\d{1,2}:\d{2}(:\d{2})?(am|pm)?$/i,
+  /^\+?\d{1,3}[-.]?\d{3}[-.]?\d{3}[-.]?\d{4}$/,
+  /^[#@]\w+$/,
+]
+
+const JOINERS = /[-–—/]+/
+const ALNUM = /[a-zA-Z0-9]/
+
+const isInitialism = (w: string) => /^[A-Za-z]{1,3}\.([A-Za-z]{1,3}\.)+$/.test(w.replace(/[,;:!?]$/, ''))
+
+const isAbbreviation = (w: string) => {
+  const m = w.match(/^["'([]?([a-zA-Z]+)\.$/)
+  return m !== null && ABBREVIATIONS.has(m[1].toLowerCase())
+}
+
+const isDecimal = (w: string) => /^[$€£¥]?\d{1,3}(,\d{3})*\.\d+%?$/.test(w)
+
+const isEllipsis = (w: string) => w.includes('…')
+
+function endsSentence(word: string): boolean {
+  if (!/[.!?]["')\]]?$/.test(word)) return false
+  return !(isInitialism(word) || isAbbreviation(word) || isDecimal(word) || isEllipsis(word))
+}
+
+function splitJoined(word: string): string[] {
+  if (UNSPLITTABLE.some((re) => re.test(word)) || isInitialism(word)) return [word]
+  const lead = word.match(/^[^a-zA-Z0-9]*/)![0]
+  const trail = word.slice(lead.length).match(/[^a-zA-Z0-9]*$/)![0]
+  const core = word.slice(lead.length, word.length - trail.length)
+  const parts = core.split(JOINERS).filter(Boolean)
+  if (parts.length <= 1) return [word]
+  parts[0] = lead + parts[0]
+  parts[parts.length - 1] += trail
+  return parts
+}
+
+function normalize(text: string): string {
+  return text
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/\.{3}/g, '…')
+    .replace(/--+/g, '—')
+}
+
+export function tokenize(text: string): Token[] {
+  return normalize(text)
+    .split(/\s+/)
+    .filter(Boolean)
+    .flatMap((raw) => {
+      const parts = splitJoined(raw)
+      return parts.map((part, i) => ({
+        text: part,
+        sentenceEnd: i === parts.length - 1 && endsSentence(part),
+      }))
+    })
+}
+
+function pivotIndex(letterCount: number): number {
+  if (letterCount <= 1) return 0
+  if (letterCount <= 5) return 1
+  if (letterCount <= 9) return 2
+  if (letterCount <= 13) return 3
+  return Math.floor(letterCount / 4)
+}
+
+export function splitPivot(word: string): PivotParts {
+  const start = [...word].findIndex((c) => ALNUM.test(c))
+  if (start === -1) return { before: '', pivot: word, after: '' }
+  let end = word.length
+  while (!ALNUM.test(word[end - 1])) end--
+  const core = word.slice(start, end)
+  const i = pivotIndex(core.replace(/[^a-zA-Z0-9]/g, '').length)
+  return {
+    before: word.slice(0, start) + core.slice(0, i),
+    pivot: core[i] ?? '',
+    after: core.slice(i + 1) + word.slice(end),
+  }
+}
+
+export const RAMP_WORDS = 10
+const RAMP_START = 0.3
+
+export function rampedWpm(wpm: number, wordsSinceStart: number): number {
+  if (wordsSinceStart >= RAMP_WORDS) return wpm
+  const t = Math.max(0, wordsSinceStart) / RAMP_WORDS
+  const eased = 1 - (1 - t) * (1 - t)
+  const start = wpm * RAMP_START
+  return Math.round(start + (wpm - start) * eased)
+}
+
+export function delayMs(token: Token, wpm: number, sentencePause: number): number {
+  const base = Math.round(60_000 / wpm)
+  return token.sentenceEnd ? base * sentencePause : base
+}
+
+export function totalSeconds(tokens: Token[], wpm: number, sentencePause: number, from = 0): number {
+  let ms = 0
+  for (let i = from; i < tokens.length; i++) ms += delayMs(tokens[i], wpm, sentencePause)
+  return ms / 1000
+}
