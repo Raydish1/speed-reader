@@ -1,6 +1,7 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { About } from './About'
 import { FileDrop } from './FileDrop'
+import { PasteBox } from './PasteBox'
 import { ReaderView } from './ReaderView'
 import { SettingsPanel } from './SettingsPanel'
 import { useSettings } from './settings'
@@ -31,7 +32,7 @@ export function App() {
           <p className="muted center">One word at a time, at the speed you choose.</p>
           <FileDrop onText={setDraft} />
           <div className="divider"><span>Or paste text below</span></div>
-          <textarea value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Paste your text here..." />
+          <PasteBox value={draft} onChange={setDraft} />
           {draftTokens.length > 0 && (
             <p className="muted center small estimate">
               {draftTokens.length.toLocaleString()} words · about{' '}

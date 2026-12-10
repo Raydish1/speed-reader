@@ -239,3 +239,21 @@ summary { cursor: pointer; font-weight: 500; }
 details p { margin: 10px 0 0; font-size: 15px; line-height: 1.6; }
 
 .estimate { margin: 8px 0 0; }
+
+.paste-note {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--subtle);
+  color: var(--muted);
+  line-height: 1.5;
+}
+.link {
+  font: inherit;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  text-decoration: underline;
+  cursor: pointer;
+}
