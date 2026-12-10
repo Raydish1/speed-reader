@@ -36,12 +36,15 @@ const JUNK_TEXT = [
   /^\[[^\]]{1,40}\]$/,
 ]
 
-const JUNK_ATTR = /(^|[\s_-])(ad|ads|advert\w*|promo\w*|newsletter|related|share|social|subscribe|paywall|caption|credit|byline-follow|sponsor\w*|recirc\w*|outbrain|taboola|bottom-of-article)($|[\s_-])/i
+const JUNK_ATTR = /(^|[\s_-])(ad|ads|advert\w*|promo\w*|newsletter|related|share|social|subscribe|caption|credit|byline-follow|sponsor\w*|recirc\w*|outbrain|taboola|bottom-of-article)($|[\s_-])/i
 
 type Kind = 'heading' | 'paragraph' | 'quote' | 'item'
 type Found = { kind: Kind; text: string } | { kind: 'image'; srcs: string[]; text: string }
 
-const NOT_A_PHOTO = /logo|icon|avatar|headshot|sprite|spacer|pixel|badge|emoji|placeholder/i
+const NOT_A_PHOTO = /logo|icon|avatar|headshot|sprite|spacer|pixel|badge|emoji|placeholder|scorecardresearch|doubleclick|analytics|beacon/i
+const URL_WIDTH = [/[?&](?:w|width)=(\d+)/i, /[,_/]w_(\d+)/i, /-(\d{2,4})x\d{2,4}\.\w+(?:\?|$)/]
+const MIN_PHOTO = 100
+const MIN_SHOWN = 120
 const CREDIT_CLASS = /(^|\s)([\w-]*[-_])?credits?(\s|$)/i
 const CAPTION_CONTROL = /^((hide|show|toggle) caption|enlarge this image|i)$/i
 const FIGURE_CLASS = /caption|figure|image|photo|media/i
@@ -63,10 +66,22 @@ function isHidden(el: Element): boolean {
 
 const PAGE_WRAPPERS = new Set(['html', 'body', 'main', 'article'])
 
+const PROSE_PARAGRAPH = 150
+const PROSE_PARAGRAPHS = 3
+
+function holdsProse(el: Element): boolean {
+  const isLong = (p: Element) => (p.textContent ?? '').trim().length >= PROSE_PARAGRAPH
+  if (el.tagName.toLowerCase() === 'p') return isLong(el)
+  let long = 0
+  for (const p of el.querySelectorAll('p')) if (isLong(p) && ++long >= PROSE_PARAGRAPHS) return true
+  return false
+}
+
 function looksLikeJunkContainer(el: Element): boolean {
   if (PAGE_WRAPPERS.has(el.tagName.toLowerCase())) return false
-  const attrs = `${el.id} ${el.getAttribute('class') ?? ''} ${el.getAttribute('data-testid') ?? ''} ${el.getAttribute('role') ?? ''}`
-  return JUNK_ATTR.test(attrs) || /complementary|banner|navigation/.test(el.getAttribute('role') ?? '')
+  const attrs = `${el.id} ${el.getAttribute('class') ?? ''} ${el.getAttribute('data-testid') ?? ''}`
+  const flagged = JUNK_ATTR.test(attrs) || /complementary|banner|navigation|dialog|menu/.test(el.getAttribute('role') ?? '')
+  return flagged && !holdsProse(el)
 }
 
 function hasBlockDescendant(el: Element): boolean {
@@ -118,17 +133,27 @@ function videoSrc(video: Element): string | null {
 
 function mediaSrc(el: Element): string | null {
   if (looksLikeJunkContainer(el) || el.closest('[class*="byline"]')) return null
-  if (el.tagName.toLowerCase() === 'video') return videoSrc(el)
-  const src = imageSrc(el)
+  const src = el.tagName.toLowerCase() === 'video' ? videoSrc(el) : imageSrc(el)
   return src && isPhoto(el, src) ? src : null
 }
 
-function isPhoto(img: Element, src: string): boolean {
-  const tiny = ['width', 'height'].some((a) => {
-    const n = parseInt(img.getAttribute(a) ?? '', 10)
-    return n > 0 && n < 100
-  })
-  return !tiny && !NOT_A_PHOTO.test(`${src} ${img.getAttribute('alt') ?? ''} ${img.getAttribute('class') ?? ''}`)
+function urlWidth(src: string): number | null {
+  for (const re of URL_WIDTH) {
+    const m = src.match(re)
+    if (m) return Number(m[1])
+  }
+  return null
+}
+
+function isPhoto(el: Element, src: string): boolean {
+  const num = (attr: string) => parseInt(el.getAttribute(attr) ?? '', 10)
+  const [shownW, shownH, natural] = [num('data-sr-w'), num('data-sr-h'), num('data-sr-nw')]
+  if (el.hasAttribute('data-sr-hidden') || (shownW < MIN_SHOWN && shownH < MIN_SHOWN)) return false
+  if (natural > 0 && natural < MIN_PHOTO) return false
+  if (['width', 'height'].some((a) => num(a) > 0 && num(a) < MIN_PHOTO)) return false
+  const hinted = urlWidth(src)
+  if (hinted !== null && hinted < MIN_PHOTO) return false
+  return !NOT_A_PHOTO.test(`${src} ${el.getAttribute('alt') ?? ''} ${el.getAttribute('class') ?? ''}`)
 }
 
 function captionText(el: Element | null): string {
@@ -212,13 +237,36 @@ function dedupeAdjacent(found: Found[]): Found[] {
   return found.filter((f, i) => i === 0 || identity(f) !== identity(found[i - 1]))
 }
 
+const SIZE_PARAM = /^(w|h|width|height|resize|quality|q|fit|crop|dpr|format|fm|auto)$/i
+
+function imageKey(src: string): string {
+  const url = new URL(src)
+  for (const param of [...url.searchParams.keys()]) if (SIZE_PARAM.test(param)) url.searchParams.delete(param)
+  return (url.host + decodeURIComponent(url.pathname) + url.search).replace(/[-_]\d{2,4}x\d{2,4}(?=\.\w+)/g, '').toLowerCase()
+}
+
+function dedupeMedia(found: Found[]): Found[] {
+  const seen = new Set<string>()
+  return found.flatMap((f): Found[] => {
+    if (f.kind !== 'image') return [f]
+    const srcs = f.srcs.filter((src) => {
+      const key = imageKey(src)
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    return srcs.length ? [{ ...f, srcs }] : []
+  })
+}
+
 function serialize(found: Found[]): string {
   const prefix: Record<Kind, string> = { heading: '# ', paragraph: '', quote: '> ', item: '- ' }
   return found.map((f) => (f.kind === 'image' ? imageLine(f.srcs, f.text) : prefix[f.kind] + f.text)).join('\n\n')
 }
 
 function result(found: Found[], removed: number): CleanResult {
-  return { text: serialize(found), kept: found.length, removed }
+  const unique = dedupeMedia(found)
+  return { text: serialize(unique), kept: unique.length, removed: removed + found.length - unique.length }
 }
 
 export function cleanSelection(html: string): CleanResult {

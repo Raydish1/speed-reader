@@ -148,3 +148,52 @@ describe('NPR-style photos', () => {
     expect(text).not.toMatch(/reporter\.jpg|Jane Doe|hide caption|toggle caption/)
   })
 })
+
+describe('general clutter and photo rules', () => {
+  const prose = (n: number) => '<p>' + 'Officials said the new rules would take effect next year after a long public comment period. '.repeat(2) + `${n}</p>`
+  const page = (body: string) => `<html><body><article><h1>Headline here</h1>${body}</article></body></html>`
+  const textOf = (body: string) => cleanPage(page(body), 'https://news.example.org/story').text
+
+  it('never treats real prose as clutter, whatever its class says', () => {
+    const text = textOf(`<div class="content-body has-promos">${prose(1)}${prose(2)}${prose(3)}</div><p class="paywall">${prose(4).slice(3, -4)}</p>`)
+    for (const n of [1, 2, 3, 4]) expect(text).toContain(`${n}`)
+  })
+
+  it('still drops short promo boxes', () => {
+    const text = textOf(`${prose(1)}${prose(2)}${prose(3)}<div class="promo-box"><p>Read our newsletter for more.</p></div>`)
+    expect(text).not.toContain('Read our newsletter')
+  })
+
+  it('drops images that were hidden, tiny on screen, tracking pixels, size-hinted thumbnails or in closed dialogs', () => {
+    const img = (name: string, attrs = '') => `<figure><img src="https://cdn.example.org/${name}.jpg" ${attrs}></figure>`
+    const text = textOf(
+      prose(1) +
+        img('shown', 'data-sr-w="720" data-sr-h="480" data-sr-nw="1440"') +
+        img('hidden', 'data-sr-hidden') +
+        img('not-loaded-yet') +
+        img('avatar-sized', 'data-sr-w="48" data-sr-h="48"') +
+        img('pixel', 'data-sr-w="300" data-sr-h="200" data-sr-nw="1"') +
+        '<figure><img src="https://cdn.example.org/thumb.jpg?w=60"></figure>' +
+        `<div role="dialog"><a href="/x">${img('menu-promo')}</a></div>` +
+        prose(2),
+    )
+    expect(text).toContain('shown.jpg')
+    expect(text).toContain('not-loaded-yet.jpg')
+    expect(text).not.toMatch(/hidden\.jpg|avatar-sized|pixel\.jpg|thumb\.jpg|menu-promo/)
+  })
+
+  it('keeps one copy of a photo that appears at several sizes', () => {
+    const text = textOf(
+      `<img src="https://cdn.example.org/mars-640x491.jpg">${prose(1)}<img src="https://cdn.example.org/mars.jpg">${prose(2)}`,
+    )
+    expect(text.match(/mars/g)).toHaveLength(1)
+  })
+
+  it('keeps different photos whose addresses only differ after the last slash or in the query', () => {
+    const cdn = (photo: string, size: number) => `https://cdn.example.org/resize/${size}/format/jpeg/?url=https%3A%2F%2Fstore.example.org%2F${photo}.jpg&w=${size}`
+    const text = textOf(`<img src="${cdn('court', 600)}">${prose(1)}<img src="${cdn('robot', 600)}">${prose(2)}<img src="${cdn('court', 600).replace('w=600', 'w=1200')}">${prose(3)}`)
+    expect(text).toContain('court')
+    expect(text).toContain('robot')
+    expect(text.match(/court/g)).toHaveLength(1)
+  })
+})

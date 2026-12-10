@@ -19,8 +19,10 @@ A free, private RSVP (Rapid Serial Visual Presentation) speed reader that runs e
 ```sh
 npm install
 npm run dev     # http://localhost:5173
-npm test        # unit tests for the text engine
+npm test        # unit tests, plus any page snapshots saved in fixtures/
 npm run build
 ```
 
 `src/text.ts` parses text into blocks and tokens and holds the pivot-letter and timing logic. `src/article.ts` cleans pasted HTML and whole pages, and `src/pageImport.ts` builds the bookmarklet and decodes what it sends. `src/useReader.ts` drives playback, and `src/extract.ts` parses uploaded files.
+
+To check article extraction across many sites, save article pages as `fixtures/sites/<name>.html` (the folder is git-ignored) and run `EVAL=1 npx vitest run src/images.eval.test.ts`. It reports, per page, how many of the article's long paragraphs and photos came through and which were missed or added.

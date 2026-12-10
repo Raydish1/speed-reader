@@ -5,9 +5,19 @@ export type ImportedPage = { url: string; html: string }
 export function snapshotPage(page: Document): string {
   const live = [...page.querySelectorAll('img, video')] as (HTMLImageElement & HTMLVideoElement)[]
   const copy = page.documentElement.cloneNode(true) as HTMLElement
+  const hasLayout = page.documentElement.getBoundingClientRect().width > 0
   ;[...copy.querySelectorAll('img, video')].forEach((el, i) => {
     const source = live[i]
     if (!source) return
+    if (hasLayout) {
+      const shown = source.getBoundingClientRect()
+      if (source.getClientRects().length === 0) el.setAttribute('data-sr-hidden', '')
+      else if (shown.width > 0 && shown.height > 0) {
+        el.setAttribute('data-sr-w', String(Math.round(shown.width)))
+        el.setAttribute('data-sr-h', String(Math.round(shown.height)))
+      }
+      if (source.naturalWidth) el.setAttribute('data-sr-nw', String(source.naturalWidth))
+    }
     if (el.tagName === 'IMG') {
       const src = source.currentSrc || source.src
       if (!src || src.startsWith('data:')) return
