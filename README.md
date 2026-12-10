@@ -9,6 +9,9 @@ A free, private RSVP (Rapid Serial Visual Presentation) speed reader that runs e
 - Hyphenated and slashed compounds split into separate words. URLs, emails, dates and times stay whole.
 - Font, font size, letter spacing, focus position and highlight color are configurable and saved in local storage.
 - Light and dark themes.
+- Pasting from a web page keeps headings, paragraphs, quotes and lists, and drops ads, captions, photo credits, share and sign-up prompts and link lists. A note shows what was removed, with a way back to the original paste.
+- The reader shows the formatted article under the flashing word, highlights the current word and scrolls along. Click any word to jump there.
+- A **Speed read this** bookmarklet (on the home screen) sends the article you are viewing straight into the reader. It compresses the page into the URL fragment, so nothing goes to a server. The app must be running at the address the bookmarklet was made from.
 - Keyboard shortcuts: `Space` plays or pauses, `R` restarts, `Esc` goes back, `←` and `→` skip back or forward 15 words while playing, or 10 when paused (hold `Shift` for 100).
 
 ## Development
@@ -20,4 +23,4 @@ npm test        # unit tests for the text engine
 npm run build
 ```
 
-`src/text.ts` holds the tokenizer, pivot-letter and timing logic. `src/useReader.ts` drives playback, and `src/extract.ts` parses uploaded files.
+`src/text.ts` parses text into blocks and tokens and holds the pivot-letter and timing logic. `src/article.ts` cleans pasted HTML and whole pages, and `src/pageImport.ts` builds the bookmarklet and decodes what it sends. `src/useReader.ts` drives playback, and `src/extract.ts` parses uploaded files.
