@@ -61,6 +61,14 @@ export function ArticleView({ blocks, currentWord, highlight, onJump }: Props) {
 
 const ArticleBody = memo(function ArticleBody({ blocks }: { blocks: Block[] }) {
   return blocks.map((block, b) => {
+    if (block.kind === 'image') {
+      return (
+        <figure key={b} className="a-image">
+          <img src={block.src} alt={block.caption} loading="lazy" referrerPolicy="no-referrer" />
+          {block.caption && <figcaption>{block.caption}</figcaption>}
+        </figure>
+      )
+    }
     const Tag = BLOCK_TAG[block.kind]
     return (
       <Tag key={b} className={`a-${block.kind}`}>

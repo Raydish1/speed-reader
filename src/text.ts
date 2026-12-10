@@ -8,11 +8,19 @@ export type Token = {
 
 export type BlockKind = 'heading' | 'paragraph' | 'quote' | 'item'
 
-export type Block = {
+export type TextBlock = {
   kind: BlockKind
   words: string[]
   firstWord: number
 }
+
+export type ImageBlock = {
+  kind: 'image'
+  src: string
+  caption: string
+}
+
+export type Block = TextBlock | ImageBlock
 
 export type ReaderDocument = {
   blocks: Block[]
@@ -98,6 +106,12 @@ const BLOCK_MARKERS: [RegExp, BlockKind][] = [
   [/^[-•*]\s+/, 'item'],
 ]
 
+const IMAGE_LINE = /^!\[([\s\S]*)\]\((https?:\/\/\S+)\)$/
+
+export function imageLine(src: string, caption: string): string {
+  return `![${caption}](${src})`
+}
+
 function splitBlocks(text: string): string[] {
   const trimmed = text.trim()
   const separator = /\n\s*\n/.test(trimmed) ? /\n\s*\n/ : /\n/
@@ -110,6 +124,11 @@ export function parseDocument(text: string): ReaderDocument {
   let wordCount = 0
 
   for (const source of splitBlocks(text)) {
+    const image = source.trim().match(IMAGE_LINE)
+    if (image) {
+      blocks.push({ kind: 'image', src: image[2], caption: image[1].trim() })
+      continue
+    }
     const marker = BLOCK_MARKERS.find(([re]) => re.test(source.trimStart()))
     const body = marker ? source.trimStart().replace(marker[0], '') : source
     const words = body.split(/\s+/).filter(Boolean)

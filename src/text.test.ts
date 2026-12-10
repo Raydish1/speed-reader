@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { parseDocument, rampedWpm, splitPivot, totalSeconds } from './text'
+import { parseDocument, rampedWpm, splitPivot, totalSeconds, type Block } from './text'
+
+const wordsOf = (b: Block) => (b.kind === 'image' ? [] : b.words)
 
 const tokenize = (s: string) => parseDocument(s).tokens
 
@@ -60,7 +62,7 @@ describe('timing', () => {
 describe('parseDocument', () => {
   it('splits blocks on blank lines and reads heading, quote and list markers', () => {
     const doc = parseDocument('# Big News\n\nFirst para\nstill first.\n\n> A quote\n\n- an item')
-    expect(doc.blocks.map((b) => [b.kind, b.words.join(' ')])).toEqual([
+    expect(doc.blocks.map((b) => [b.kind, wordsOf(b).join(' ')])).toEqual([
       ['heading', 'Big News'],
       ['paragraph', 'First para still first.'],
       ['quote', 'A quote'],
@@ -69,17 +71,24 @@ describe('parseDocument', () => {
   })
 
   it('treats single lines as blocks when the text has no blank lines', () => {
-    expect(parseDocument('Line one\nLine two').blocks.map((b) => b.words)).toEqual([['Line', 'one'], ['Line', 'two']])
+    expect(parseDocument('Line one\nLine two').blocks.map((b) => wordsOf(b))).toEqual([['Line', 'one'], ['Line', 'two']])
   })
 
   it('maps split tokens back to the original word and keeps its original spelling', () => {
     const doc = parseDocument('A well-known “quote”')
     expect(doc.tokens.map((t) => [t.text, t.word])).toEqual([['A', 0], ['well', 1], ['known', 1], ['"quote"', 2]])
-    expect(doc.blocks[0].words).toEqual(['A', 'well-known', '“quote”'])
+    expect(wordsOf(doc.blocks[0])).toEqual(['A', 'well-known', '“quote”'])
   })
 
   it('pauses at the end of every block, even without punctuation', () => {
     const doc = parseDocument('# Heading\n\nBody text')
     expect(doc.tokens.map((t) => t.pause)).toEqual(['sentence', 'none', 'sentence'])
+  })
+
+  it('keeps image lines as image blocks that are shown but not read', () => {
+    const doc = parseDocument('Before.\n\n![A [rare] photo](https://img.example.com/a_(1).jpg)\n\n![x](javascript:alert(1))\n\nAfter.')
+    expect(doc.blocks[1]).toEqual({ kind: 'image', src: 'https://img.example.com/a_(1).jpg', caption: 'A [rare] photo' })
+    expect(doc.blocks[2].kind).toBe('paragraph')
+    expect(doc.tokens.map((t) => t.text)).toEqual(['Before.', '![x](javascript:alert(1))', 'After.'])
   })
 })

@@ -1,4 +1,5 @@
 import { Readability } from '@mozilla/readability'
+import { imageLine } from './text'
 
 export type CleanResult = {
   text: string
@@ -7,8 +8,8 @@ export type CleanResult = {
 }
 
 const SKIP_TAGS = new Set([
-  'script', 'style', 'noscript', 'template', 'svg', 'canvas', 'iframe', 'img', 'picture', 'video', 'audio',
-  'figure', 'figcaption', 'aside', 'nav', 'footer', 'button', 'form', 'input', 'select', 'textarea', 'dialog',
+  'script', 'style', 'noscript', 'template', 'svg', 'canvas', 'iframe', 'video', 'audio',
+  'figcaption', 'aside', 'nav', 'footer', 'button', 'form', 'input', 'select', 'textarea', 'dialog',
 ])
 
 const BLOCK_TAGS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'blockquote', 'pre', 'dd', 'dt'])
@@ -37,7 +38,10 @@ const JUNK_TEXT = [
 const JUNK_ATTR = /(^|[\s_-])(ad|ads|advert\w*|promo\w*|newsletter|related|share|social|subscribe|paywall|caption|credit|byline-follow|sponsor\w*)($|[\s_-])/i
 
 type Kind = 'heading' | 'paragraph' | 'quote' | 'item'
-type Found = { kind: Kind; text: string }
+type Found = { kind: Kind; text: string } | { kind: 'image'; src: string; text: string }
+
+const NOT_A_PHOTO = /logo|icon|avatar|sprite|spacer|pixel|badge|emoji|placeholder/i
+const FIGURE_CLASS = /caption|figure|image|photo|media/i
 
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim()
 
@@ -71,6 +75,51 @@ function visibleText(el: Element): string {
   return clean(copy.textContent ?? '')
 }
 
+function imageSrc(img: Element): string | null {
+  const srcset = (img.getAttribute('srcset') ?? img.getAttribute('data-srcset') ?? '')
+    .split(',')
+    .map((c) => c.trim().split(/\s+/))
+    .filter(([u]) => u)
+    .sort((a, b) => parseFloat(b[1] ?? '0') - parseFloat(a[1] ?? '0'))
+  const candidates = [img.getAttribute('src'), img.getAttribute('data-src'), img.getAttribute('data-original'), srcset[0]?.[0]]
+  for (const candidate of candidates) {
+    if (!candidate || candidate.startsWith('data:')) continue
+    try {
+      const pageBase = img.ownerDocument.querySelector('base[href]')?.getAttribute('href') ?? undefined
+      const url = new URL(candidate, pageBase)
+      if (url.protocol === 'https:' || url.protocol === 'http:') return url.href
+    } catch {
+      continue
+    }
+  }
+  return null
+}
+
+function isPhoto(img: Element, src: string): boolean {
+  const tiny = ['width', 'height'].some((a) => {
+    const n = parseInt(img.getAttribute(a) ?? '', 10)
+    return n > 0 && n < 100
+  })
+  return !tiny && !NOT_A_PHOTO.test(`${src} ${img.getAttribute('alt') ?? ''} ${img.getAttribute('class') ?? ''}`)
+}
+
+function captionText(el: Element | null): string {
+  if (!el) return ''
+  const copy = el.cloneNode(true) as Element
+  for (const child of [...copy.querySelectorAll('*')]) {
+    const own = clean(child.textContent ?? '')
+    if (/credit/i.test(child.getAttribute('class') ?? '') || /^credit\b/i.test(own)) child.remove()
+  }
+  for (const img of [...copy.querySelectorAll('img')]) img.remove()
+  return visibleText(copy).replace(/\s*\bCredit(\.{3}|…|:).*$/i, '').trim()
+}
+
+function figureLike(el: Element, tag: string): boolean {
+  if (tag === 'figure') return el.querySelector('img') !== null
+  if (!CONTAINER_TAGS.has(tag) || !FIGURE_CLASS.test(el.getAttribute('class') ?? '')) return false
+  return el.querySelectorAll('img').length === 1 && visibleText(el).split(' ').length < 60
+}
+
 function linkDensity(el: Element, text: string): number {
   const linked = [...el.querySelectorAll('a')].reduce((n, a) => n + clean(a.textContent ?? '').length, 0)
   return text.length ? linked / text.length : 0
@@ -86,6 +135,17 @@ function collect(root: Element): { found: Found[]; removed: number } {
       if (clean(el.textContent ?? '')) removed++
       return
     }
+    if (tag === 'img' || figureLike(el, tag)) {
+      const img = tag === 'img' ? el : el.querySelector('img')!
+      const src = imageSrc(img)
+      if (src && isPhoto(img, src) && !looksLikeJunkContainer(img)) {
+        const caption = tag === 'img' ? '' : captionText(el.querySelector('figcaption') ?? el)
+        found.push({ kind: 'image', src, text: caption })
+      } else {
+        removed++
+      }
+      return
+    }
     if (looksLikeJunkContainer(el)) {
       removed++
       return
@@ -93,7 +153,10 @@ function collect(root: Element): { found: Found[]; removed: number } {
     const isBlock = BLOCK_TAGS.has(tag) || (CONTAINER_TAGS.has(tag) && !el.querySelector('div, section, article') && !hasBlockDescendant(el))
     if (isBlock && !(tag === 'li' && hasBlockDescendant(el)) && !(tag === 'blockquote' && hasBlockDescendant(el))) {
       const text = visibleText(el)
-      if (!text) return
+      if (!text) {
+        for (const child of el.children) visit(child)
+        return
+      }
       const words = text.split(' ').length
       if (JUNK_TEXT.some((re) => re.test(text)) || (words < 15 && linkDensity(el, text) > 0.8 && kindOf(el) !== 'heading')) {
         removed++
@@ -109,13 +172,15 @@ function collect(root: Element): { found: Found[]; removed: number } {
   return { found, removed }
 }
 
+const identity = (f: Found) => (f.kind === 'image' ? f.src : f.text)
+
 function dedupeAdjacent(found: Found[]): Found[] {
-  return found.filter((f, i) => i === 0 || f.text !== found[i - 1].text)
+  return found.filter((f, i) => i === 0 || identity(f) !== identity(found[i - 1]))
 }
 
 function serialize(found: Found[]): string {
   const prefix: Record<Kind, string> = { heading: '# ', paragraph: '', quote: '> ', item: '- ' }
-  return found.map((f) => prefix[f.kind] + f.text).join('\n\n')
+  return found.map((f) => (f.kind === 'image' ? imageLine(f.src, f.text) : prefix[f.kind] + f.text)).join('\n\n')
 }
 
 function result(found: Found[], removed: number): CleanResult {

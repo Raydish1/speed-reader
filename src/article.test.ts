@@ -10,7 +10,7 @@ const NYT_LIKE_SELECTION = `
   <h1>City Council Approves New Transit Plan</h1>
   <p class="css-summary">The vote ends a two-year fight over how to fund buses and trains across the region.</p>
 </header>
-<figure><img src="x.jpg"><figcaption>Commuters at the station on Monday.<span>Credit...Jane Doe for The New York Times</span></figcaption></figure>
+<figure><img src="https://static01.nyt.com/images/transit.jpg" width="600"><figcaption>Commuters at the station on Monday.<span>Credit...Jane Doe for The New York Times</span></figcaption></figure>
 <section name="articleBody">
   <div class="StoryBodyCompanionColumn">
     <p>The City Council voted 9 to 4 on Tuesday to approve a transit plan that will expand bus service, officials said.</p>
@@ -38,6 +38,7 @@ describe('cleanSelection', () => {
     expect(blocks).toEqual([
       '# City Council Approves New Transit Plan',
       'The vote ends a two-year fight over how to fund buses and trains across the region.',
+      '![Commuters at the station on Monday.](https://static01.nyt.com/images/transit.jpg)',
       'The City Council voted 9 to 4 on Tuesday to approve a transit plan that will expand bus service, officials said.',
       '“This is the most important vote we have taken in a decade,” said the council president, Maria Lopez.',
       'Opponents argued that the plan would raise fares for riders in the outer neighborhoods.',
@@ -54,8 +55,30 @@ describe('cleanSelection', () => {
     expect(result.removed).toBeGreaterThanOrEqual(6)
   })
 
-  it('returns nothing for markup without readable text', () => {
+  it('returns nothing for markup without readable text or photos', () => {
     expect(cleanSelection('<html><body><img src="x"><p>Advertisement</p></body></html>').text).toBe('')
+  })
+})
+
+describe('cleanSelection images', () => {
+  const html = `<html><body>
+    <p>Intro paragraph that sets the scene for the photos below.</p>
+    <img src="https://cdn.example.com/logo.png" alt="Site logo">
+    <img src="https://cdn.example.com/dot.gif" width="1" height="1">
+    <p><img data-src="https://cdn.example.com/lazy.jpg" src="data:image/gif;base64,R0lGOD"></p>
+    <div class="wp-caption"><img srcset="https://cdn.example.com/s.jpg 400w, https://cdn.example.com/l.jpg 1200w"><p class="wp-caption-text">A crowd outside. Photo credit below.</p></div>
+    <figure><img src="/relative.jpg"><figcaption>No address to resolve against.</figcaption></figure>
+    <p>Closing paragraph.</p>
+  </body></html>`
+  const blocks = cleanSelection(html).text.split('\n\n')
+
+  it('keeps photos in place, using lazy and largest sources, and skips icons, pixels and unresolvable links', () => {
+    expect(blocks).toEqual([
+      'Intro paragraph that sets the scene for the photos below.',
+      '![](https://cdn.example.com/lazy.jpg)',
+      '![A crowd outside. Photo credit below.](https://cdn.example.com/l.jpg)',
+      'Closing paragraph.',
+    ])
   })
 })
 
