@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ReaderView } from './ReaderView'
+import { SettingsPanel } from './SettingsPanel'
 import { useSettings } from './settings'
 import { useReader } from './useReader'
 
@@ -31,7 +32,9 @@ export function App() {
           </div>
         </main>
       ) : (
-        <ReaderView reader={reader} settings={settings} onBack={() => setText(null)} />
+        <ReaderView reader={reader} settings={settings} onBack={() => setText(null)}>
+          <SettingsPanel settings={settings} update={update} />
+        </ReaderView>
       )}
     </>
   )

@@ -125,3 +125,81 @@ textarea {
 .bar > div { height: 100%; background: var(--fg); opacity: 0.85; transition: width 0.1s linear; }
 
 .shortcuts { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 32px; }
+
+.settings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px 40px;
+  margin-top: 32px;
+}
+@media (max-width: 640px) { .settings { grid-template-columns: 1fr; } }
+.setting { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.setting.wide { grid-column: 1 / -1; }
+.setting-head { display: flex; justify-content: space-between; }
+.marks { display: flex; justify-content: space-between; font-size: 11px; }
+
+input[type='range'] {
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--subtle);
+  accent-color: var(--fg);
+  cursor: pointer;
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 2px solid var(--fg);
+}
+input[type='range']::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 2px solid var(--fg);
+}
+
+.swatches { display: flex; gap: 10px; }
+.swatch {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 0;
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+.swatch:hover { transform: scale(1.08); }
+.swatch[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }
+
+.toggle-row { flex-direction: row; justify-content: space-between; align-items: center; }
+.switch {
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--border);
+  position: relative;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--bg);
+  transition: transform 0.15s;
+}
+.switch[aria-checked='true'] { background: var(--fg); }
+.switch[aria-checked='true']::after { transform: translateX(20px); }
+
+.fonts { display: flex; flex-wrap: wrap; gap: 8px; }
+.font-btn { background: var(--subtle); border-color: transparent; font-size: 13px; height: 34px; }
+.font-btn[aria-pressed='true'] { background: var(--primary); color: var(--primary-fg); }
