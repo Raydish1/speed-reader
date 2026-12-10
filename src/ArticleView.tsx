@@ -7,11 +7,12 @@ const USER_SCROLL_GRACE_MS = 4000
 type Props = {
   blocks: Block[]
   currentWord: number
+  viewingImage: number | null
   highlight: string
   onJump: (word: number) => void
 }
 
-export function ArticleView({ blocks, currentWord, highlight, onJump }: Props) {
+export function ArticleView({ blocks, currentWord, viewingImage, highlight, onJump }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const lastUserScroll = useRef(0)
 
@@ -34,6 +35,19 @@ export function ArticleView({ blocks, currentWord, highlight, onJump }: Props) {
       root.scrollTo({ top: top - band * 0.3, behavior: far ? 'auto' : 'smooth' })
     }
   }, [currentWord, blocks])
+
+  useEffect(() => {
+    const root = container.current
+    if (!root) return
+    root.querySelector('.img-current')?.classList.remove('img-current')
+    if (viewingImage === null) return
+    const figure = root.querySelector<HTMLElement>(`[data-b="${viewingImage}"]`)
+    if (!figure) return
+    figure.classList.add('img-current')
+    if (performance.now() - lastUserScroll.current < USER_SCROLL_GRACE_MS) return
+    const centered = figure.offsetTop - Math.max(0, (root.clientHeight - figure.offsetHeight) / 2)
+    root.scrollTo({ top: centered, behavior: 'smooth' })
+  }, [viewingImage])
 
   const markUserScroll = () => {
     lastUserScroll.current = performance.now()
@@ -63,7 +77,7 @@ const ArticleBody = memo(function ArticleBody({ blocks }: { blocks: Block[] }) {
   return blocks.map((block, b) => {
     if (block.kind === 'image') {
       return (
-        <figure key={b} className="a-image">
+        <figure key={b} className="a-image" data-b={b}>
           <div className="a-media" style={{ '--count': block.media.length } as React.CSSProperties}>
             {block.media.map((m) =>
               m.type === 'video' ? (

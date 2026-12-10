@@ -4,6 +4,7 @@ export type Token = {
   text: string
   pause: Pause
   word: number
+  imagesAfter: number[]
 }
 
 export type BlockKind = 'heading' | 'paragraph' | 'quote' | 'item'
@@ -29,7 +30,7 @@ export type ReaderDocument = {
   tokens: Token[]
 }
 
-export type PauseMultipliers = Record<Exclude<Pause, 'none'>, number>
+export type Pacing = Record<Exclude<Pause, 'none'>, number> & { imageMs: number }
 
 export type PivotParts = {
   before: string
@@ -140,6 +141,7 @@ export function parseDocument(text: string): ReaderDocument {
     if (image) {
       const media = image[2].split(/\s+/).map((src) => ({ type: mediaType(src), src }))
       blocks.push({ kind: 'image', media, caption: image[1].trim() })
+      tokens.at(-1)?.imagesAfter.push(blocks.length - 1)
       continue
     }
     const marker = BLOCK_MARKERS.find(([re]) => re.test(source.trimStart()))
@@ -162,6 +164,7 @@ export function parseDocument(text: string): ReaderDocument {
           text: part,
           pause: pauseAfter(part),
           word: wordCount,
+          imagesAfter: [],
         }),
       )
       wordCount++
@@ -205,13 +208,17 @@ export function rampedWpm(wpm: number, wordsSinceStart: number): number {
   return Math.round(start + (wpm - start) * eased)
 }
 
-export function delayMs(token: Token, wpm: number, pauses: PauseMultipliers): number {
+export function delayMs(token: Token, wpm: number, pacing: Pacing): number {
   const base = Math.round(60_000 / wpm)
-  return token.pause === 'none' ? base : base * pauses[token.pause]
+  return token.pause === 'none' ? base : base * pacing[token.pause]
 }
 
-export function totalSeconds(tokens: Token[], wpm: number, pauses: PauseMultipliers, from = 0): number {
+export function imagePauseMs(token: Token, pacing: Pacing): number {
+  return token.imagesAfter.length * pacing.imageMs
+}
+
+export function totalSeconds(tokens: Token[], wpm: number, pacing: Pacing, from = 0): number {
   let ms = 0
-  for (let i = from; i < tokens.length; i++) ms += delayMs(tokens[i], wpm, pauses)
+  for (let i = from; i < tokens.length; i++) ms += delayMs(tokens[i], wpm, pacing) + imagePauseMs(tokens[i], pacing)
   return ms / 1000
 }

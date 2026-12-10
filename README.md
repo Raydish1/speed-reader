@@ -11,6 +11,7 @@ A free, private RSVP (Rapid Serial Visual Presentation) speed reader that runs e
 - Light and dark themes.
 - Pasting from a web page keeps headings, paragraphs, quotes and lists, and drops ads, captions, photo credits, share and sign-up prompts and link lists. A note shows what was removed, with a way back to the original paste.
 - The reader shows the formatted article under the flashing word, highlights the current word and scrolls along. Click any word to jump there.
+- At each image the reader pauses (2 seconds by default, adjustable, or off) and centers the image in the article view. Images are sized to fit the article view.
 - A **Speed read this** bookmarklet (on the home screen) sends the article you are viewing straight into the reader. It compresses the page into the URL fragment, so nothing goes to a server. The app must be running at the address the bookmarklet was made from.
 - Keyboard shortcuts: `Space` plays or pauses, `R` restarts, `Esc` goes back, `←` and `→` skip back or forward 15 words while playing, or 10 when paused (hold `Shift` for 100).
 

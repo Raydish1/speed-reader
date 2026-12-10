@@ -16,6 +16,7 @@ export type Settings = {
   sentencePause: number
   commaPause: number
   paragraphPause: number
+  imagePause: number
   fontSize: number
   letterSpacing: number
   focusOffset: number
@@ -31,6 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sentencePause: 2,
   commaPause: 1.5,
   paragraphPause: 3.5,
+  imagePause: 2,
   fontSize: 80,
   letterSpacing: 0,
   focusOffset: -5,

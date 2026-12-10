@@ -85,6 +85,7 @@ export function ReaderView({ reader, settings, onBack, children }: Props) {
           <ArticleView
             blocks={reader.blocks}
             currentWord={reader.currentWord}
+            viewingImage={reader.viewingImage}
             highlight={HIGHLIGHT_COLORS[settings.highlight]}
             onJump={reader.jumpToWord}
           />

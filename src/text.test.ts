@@ -77,9 +77,9 @@ describe('timing', () => {
   })
 
   it('applies comma, sentence and paragraph pause multipliers to the estimate', () => {
-    const pauses = { comma: 1.5, sentence: 2, paragraph: 3 }
+    const pauses = { comma: 1.5, sentence: 2, paragraph: 3, imageMs: 0 }
     expect(totalSeconds(tokenize('One, two. Three'), 300, pauses)).toBeCloseTo(1.3)
-    expect(totalSeconds(tokenize('One, two. Three'), 300, { comma: 1, sentence: 1, paragraph: 1 })).toBeCloseTo(0.6)
+    expect(totalSeconds(tokenize('One, two. Three'), 300, { comma: 1, sentence: 1, paragraph: 1, imageMs: 0 })).toBeCloseTo(0.6)
   })
 })
 
@@ -137,5 +137,13 @@ describe('parseDocument', () => {
         ],
       },
     ])
+  })
+
+  it('records which images follow each word and adds the image pause to the estimate', () => {
+    const doc = parseDocument('Before it.\n\n![a](https://a.com/1.jpg)\n\n![b](https://a.com/2.jpg)\n\nAfter.')
+    expect(doc.tokens.map((t) => [t.text, t.imagesAfter])).toEqual([['Before', []], ['it.', [1, 2]], ['After.', []]])
+    const pacing = { comma: 1, sentence: 1, paragraph: 1, imageMs: 2000 }
+    expect(totalSeconds(doc.tokens, 300, pacing)).toBeCloseTo(0.6 + 4)
+    expect(totalSeconds(doc.tokens, 300, { ...pacing, imageMs: 0 })).toBeCloseTo(0.6)
   })
 })

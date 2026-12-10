@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { RAMP_WORDS, delayMs, parseDocument, rampedWpm, totalSeconds, type PauseMultipliers } from './text'
+import { RAMP_WORDS, delayMs, imagePauseMs, parseDocument, rampedWpm, totalSeconds, type Pacing } from './text'
 
-export function useReader(text: string, wpm: number, pauses: PauseMultipliers) {
+export function useReader(text: string, wpm: number, pacing: Pacing) {
   const doc = useMemo(() => parseDocument(text), [text])
   const tokens = doc.tokens
   const [index, setIndex] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [runStart, setRunStart] = useState(0)
+  const [atImage, setAtImage] = useState(false)
 
   useEffect(() => {
     setIndex(0)
     setPlaying(false)
+    setAtImage(false)
   }, [tokens])
 
   const finished = tokens.length > 0 && index >= tokens.length
@@ -21,10 +23,17 @@ export function useReader(text: string, wpm: number, pauses: PauseMultipliers) {
       setPlaying(false)
       return
     }
-    const speed = rampedWpm(wpm, index - runStart)
-    const id = window.setTimeout(() => setIndex((i) => i + 1), delayMs(tokens[index], speed, pauses))
+    const token = tokens[index]
+    const imageMs = imagePauseMs(token, pacing)
+    const next = () => {
+      setAtImage(false)
+      setIndex((i) => i + 1)
+    }
+    const id = atImage
+      ? window.setTimeout(next, imageMs)
+      : window.setTimeout(() => (imageMs > 0 ? setAtImage(true) : next()), delayMs(token, rampedWpm(wpm, index - runStart), pacing))
     return () => window.clearTimeout(id)
-  }, [playing, index, tokens, wpm, pauses, runStart])
+  }, [playing, index, atImage, tokens, wpm, pacing, runStart])
 
   const play = useCallback(() => {
     if (tokens.length === 0) return
@@ -39,10 +48,12 @@ export function useReader(text: string, wpm: number, pauses: PauseMultipliers) {
 
   const restart = useCallback(() => {
     setPlaying(false)
+    setAtImage(false)
     setIndex(0)
   }, [])
 
   const seek = useCallback((target: number) => {
+    setAtImage(false)
     setIndex(target)
     setRunStart((start) => Math.min(start, target - RAMP_WORDS))
   }, [])
@@ -73,10 +84,11 @@ export function useReader(text: string, wpm: number, pauses: PauseMultipliers) {
     current: tokens[index] ?? null,
     position: Math.min(index + 1, tokens.length),
     currentWord: tokens[Math.min(index, tokens.length - 1)]?.word ?? -1,
+    viewingImage: atImage ? (tokens[index]?.imagesAfter[0] ?? null) : null,
     progress: tokens.length ? (index / tokens.length) * 100 : 0,
     currentWpm: playing ? rampedWpm(wpm, index - runStart) : wpm,
-    totalSeconds: totalSeconds(tokens, wpm, pauses),
-    remainingSeconds: totalSeconds(tokens, wpm, pauses, index),
+    totalSeconds: totalSeconds(tokens, wpm, pacing),
+    remainingSeconds: totalSeconds(tokens, wpm, pacing, index),
     play,
     pause,
     toggle,
