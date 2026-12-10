@@ -61,6 +61,7 @@ export function useReader(text: string, wpm: number, sentencePause: number, comm
     finished,
     started: index > 0 || finished,
     current: tokens[index] ?? null,
+    position: Math.min(index + 1, tokens.length),
     progress: tokens.length ? (index / tokens.length) * 100 : 0,
     currentWpm: playing ? rampedWpm(wpm, index - runStart) : wpm,
     totalSeconds: totalSeconds(tokens, wpm, pauses),

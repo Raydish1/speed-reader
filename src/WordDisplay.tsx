@@ -34,6 +34,7 @@ export function WordDisplay({ reader, settings }: { reader: Reader; settings: Se
         <div className="stage-progress">
           <div className="bar"><div style={{ width: `${reader.progress}%` }} /></div>
           <span className="muted">
+            {reader.position.toLocaleString()} / {reader.tokens.length.toLocaleString()} ·{' '}
             {reader.currentWpm} WPM · {formatTime(reader.remainingSeconds)} left
           </span>
         </div>

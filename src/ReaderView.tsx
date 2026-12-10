@@ -39,7 +39,7 @@ export function ReaderView({ reader, settings, onBack, children }: Props) {
 
       <div className="bar"><div style={{ width: `${reader.progress}%` }} /></div>
       <p className="muted center">
-        {reader.index} / {reader.tokens.length} words · {formatTime(reader.totalSeconds)} total
+        {reader.position.toLocaleString()} / {reader.tokens.length.toLocaleString()} words · {formatTime(reader.totalSeconds)} total
         {reader.started && !reader.finished && <> · {formatTime(reader.remainingSeconds)} left</>}
       </p>
 
