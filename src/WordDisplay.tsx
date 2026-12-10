@@ -46,5 +46,9 @@ export function formatTime(seconds: number): string {
   const s = Math.round(seconds)
   if (s < 60) return `${s}s`
   const m = Math.floor(s / 60)
+  if (m >= 60) {
+    const h = Math.floor(m / 60)
+    return m % 60 ? `${h}h ${m % 60}m` : `${h}h`
+  }
   return s % 60 ? `${m}m ${s % 60}s` : `${m}m`
 }

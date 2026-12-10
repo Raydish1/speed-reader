@@ -1,16 +1,20 @@
-import { useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import { About } from './About'
 import { FileDrop } from './FileDrop'
 import { ReaderView } from './ReaderView'
 import { SettingsPanel } from './SettingsPanel'
 import { useSettings } from './settings'
+import { tokenize, totalSeconds } from './text'
 import { useReader } from './useReader'
+import { formatTime } from './WordDisplay'
 
 export function App() {
   const [settings, update] = useSettings()
   const [draft, setDraft] = useState('')
   const [text, setText] = useState<string | null>(null)
   const reader = useReader(text ?? '', settings.wpm, settings.sentencePause)
+  const deferredDraft = useDeferredValue(draft)
+  const draftTokens = useMemo(() => tokenize(deferredDraft), [deferredDraft])
 
   return (
     <>
@@ -28,6 +32,12 @@ export function App() {
           <FileDrop onText={setDraft} />
           <div className="divider"><span>Or paste text below</span></div>
           <textarea value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Paste your text here..." />
+          {draftTokens.length > 0 && (
+            <p className="muted center small estimate">
+              {draftTokens.length.toLocaleString()} words · about{' '}
+              {formatTime(totalSeconds(draftTokens, settings.wpm, settings.sentencePause))} at {settings.wpm} WPM
+            </p>
+          )}
           <div className="row center">
             <button className="btn primary lg" disabled={!draft.trim()} onClick={() => setText(draft)}>
               Start Reading

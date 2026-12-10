@@ -237,3 +237,5 @@ input[type='range']::-moz-range-thumb {
 details { border-bottom: 1px solid var(--border); padding: 14px 0; }
 summary { cursor: pointer; font-weight: 500; }
 details p { margin: 10px 0 0; font-size: 15px; line-height: 1.6; }
+
+.estimate { margin: 8px 0 0; }
