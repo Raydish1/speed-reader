@@ -29,7 +29,31 @@ describe('tokenize', () => {
   })
 
   it('normalizes smart quotes and double dashes', () => {
-    expect(words('“hi”--there')).toEqual(['"hi"', 'there'])
+    expect(words('“hi”--there')).toEqual(['"hi"—', 'there'])
+  })
+})
+
+describe('dashes', () => {
+  const pauses = (s: string) => tokenize(s).map((t) => `${t.text}:${t.pause}`)
+
+  it('pauses like a period at an em dash, keeping the dash on the word before it', () => {
+    expect(pauses('He paused—then left town')).toEqual(['He:none', 'paused—:sentence', 'then:none', 'left:none', 'town:sentence'])
+    expect(pauses('He paused -- then left town')).toEqual(['He:none', 'paused:sentence', 'then:none', 'left:none', 'town:sentence'])
+    expect(pauses('He paused – then left town')).toEqual(['He:none', 'paused:sentence', 'then:none', 'left:none', 'town:sentence'])
+    expect(pauses('“But—” she said')).toEqual(['"But—":sentence', 'she:none', 'said:sentence'])
+  })
+
+  it('does not pause at hyphens, slashes or number ranges', () => {
+    expect(pauses('a well-known and/or 1990–2000 era')).toEqual([
+      'a:none', 'well:none', 'known:none', 'and:none', 'or:none', '1990:none', '2000:none', 'era:sentence',
+    ])
+  })
+
+  it('keeps a spaced dash in the article but not in the reader', () => {
+    const doc = parseDocument('Wait — what')
+    expect(wordsOf(doc.blocks[0])).toEqual(['Wait', '—', 'what'])
+    expect(doc.tokens.map((t) => [t.text, t.word])).toEqual([['Wait', 0], ['what', 2]])
+    expect(parseDocument('—').tokens).toEqual([])
   })
 })
 

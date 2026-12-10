@@ -5,7 +5,7 @@ A free, private RSVP (Rapid Serial Visual Presentation) speed reader that runs e
 ## Features
 
 - Adjustable speed from 100 to 1600 WPM. Each run eases in from 30% speed over the first ten words.
-- A longer pause at sentence ends (1x to 10x) and a shorter one after commas, semicolons and colons (1x to 5x, default 1.5x). Abbreviations such as `Dr.`, initialisms such as `U.S.`, decimals and ellipses do not count as sentence ends.
+- A longer pause at sentence ends and em dashes (1x to 10x) and a shorter one after commas, semicolons and colons (1x to 5x, default 1.5x). Abbreviations such as `Dr.`, initialisms such as `U.S.`, decimals and ellipses do not count as sentence ends.
 - Hyphenated and slashed compounds split into separate words. URLs, emails, dates and times stay whole.
 - Font, font size, letter spacing, focus position and highlight color are configurable and saved in local storage.
 - Light and dark themes.

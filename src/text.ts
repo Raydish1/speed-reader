@@ -57,7 +57,8 @@ const UNSPLITTABLE = [
   /^[#@]\w+$/,
 ]
 
-const JOINERS = /[-–—/]+/
+const JOINERS = /([-–—/]+)/
+const DASH_ONLY = /^[—–-]+$/
 const ALNUM = /[a-zA-Z0-9]/
 
 const isInitialism = (w: string) => /^[A-Za-z]{1,3}\.([A-Za-z]{1,3}\.)+$/.test(w.replace(/[,;:!?]$/, ''))
@@ -77,7 +78,7 @@ function endsSentence(word: string): boolean {
 }
 
 function pauseAfter(word: string): Pause {
-  if (endsSentence(word)) return 'sentence'
+  if (endsSentence(word) || /—["')\]]?$/.test(word)) return 'sentence'
   if (/[,;:]["')\]]?$/.test(word)) return 'comma'
   return 'none'
 }
@@ -87,7 +88,11 @@ function splitJoined(word: string): string[] {
   const lead = word.match(/^[^a-zA-Z0-9]*/)![0]
   const trail = word.slice(lead.length).match(/[^a-zA-Z0-9]*$/)![0]
   const core = word.slice(lead.length, word.length - trail.length)
-  const parts = core.split(JOINERS).filter(Boolean)
+  const pieces = core.split(JOINERS)
+  const parts: string[] = []
+  for (let i = 0; i < pieces.length; i += 2) {
+    if (pieces[i]) parts.push(pieces[i] + (pieces[i + 1]?.includes('—') ? '—' : ''))
+  }
   if (parts.length <= 1) return [word]
   parts[0] = lead + parts[0]
   parts[parts.length - 1] += trail
@@ -144,17 +149,23 @@ export function parseDocument(text: string): ReaderDocument {
 
     blocks.push({ kind: marker?.[1] ?? 'paragraph', words, firstWord: wordCount })
     for (const raw of words) {
-      const parts = splitJoined(normalize(raw))
-      parts.forEach((part, i) =>
+      const normalized = normalize(raw)
+      if (DASH_ONLY.test(normalized)) {
+        if (tokens.length > 0) tokens[tokens.length - 1].pause = 'sentence'
+        wordCount++
+        continue
+      }
+      const parts = splitJoined(normalized)
+      parts.forEach((part) =>
         tokens.push({
           text: part,
-          pause: i === parts.length - 1 ? pauseAfter(part) : 'none',
+          pause: pauseAfter(part),
           word: wordCount,
         }),
       )
       wordCount++
     }
-    tokens[tokens.length - 1].pause = 'sentence'
+    if (tokens.length > 0) tokens[tokens.length - 1].pause = 'sentence'
   }
 
   return { blocks, tokens }
