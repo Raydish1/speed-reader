@@ -1,0 +1,65 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { delayMs, rampedWpm, tokenize, totalSeconds } from './text'
+
+export function useReader(text: string, wpm: number, sentencePause: number) {
+  const tokens = useMemo(() => tokenize(text), [text])
+  const [index, setIndex] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [runStart, setRunStart] = useState(0)
+
+  useEffect(() => {
+    setIndex(0)
+    setPlaying(false)
+  }, [tokens])
+
+  const finished = tokens.length > 0 && index >= tokens.length
+
+  useEffect(() => {
+    if (!playing) return
+    if (index >= tokens.length) {
+      setPlaying(false)
+      return
+    }
+    const speed = rampedWpm(wpm, index - runStart)
+    const id = window.setTimeout(() => setIndex((i) => i + 1), delayMs(tokens[index], speed, sentencePause))
+    return () => window.clearTimeout(id)
+  }, [playing, index, tokens, wpm, sentencePause, runStart])
+
+  const play = useCallback(() => {
+    if (tokens.length === 0) return
+    const from = index >= tokens.length ? 0 : index
+    setIndex(from)
+    setRunStart(from)
+    setPlaying(true)
+  }, [index, tokens.length])
+
+  const pause = useCallback(() => setPlaying(false), [])
+  const toggle = useCallback(() => (playing ? pause() : play()), [playing, pause, play])
+
+  const restart = useCallback(() => {
+    setPlaying(false)
+    setIndex(0)
+  }, [])
+
+  const skipBack = useCallback((n: number) => setIndex((i) => Math.max(0, i - n)), [])
+
+  return {
+    tokens,
+    index,
+    playing,
+    finished,
+    started: index > 0 || finished,
+    current: tokens[index] ?? null,
+    progress: tokens.length ? (index / tokens.length) * 100 : 0,
+    currentWpm: playing ? rampedWpm(wpm, index - runStart) : wpm,
+    totalSeconds: totalSeconds(tokens, wpm, sentencePause),
+    remainingSeconds: totalSeconds(tokens, wpm, sentencePause, index),
+    play,
+    pause,
+    toggle,
+    restart,
+    skipBack,
+  }
+}
+
+export type Reader = ReturnType<typeof useReader>

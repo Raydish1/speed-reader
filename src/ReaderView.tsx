@@ -1,0 +1,69 @@
+import { useEffect } from 'react'
+import type { Settings } from './settings'
+import type { Reader } from './useReader'
+import { WordDisplay, formatTime } from './WordDisplay'
+
+type Props = {
+  reader: Reader
+  settings: Settings
+  onBack: () => void
+  children?: React.ReactNode
+}
+
+export function ReaderView({ reader, settings, onBack, children }: Props) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement && e.target.type !== 'range') return
+      if (e.code === 'Space') {
+        e.preventDefault()
+        reader.toggle()
+      } else if (e.key === 'r' || e.key === 'R') {
+        reader.restart()
+      } else if (e.key === 'Escape') {
+        if (reader.playing) reader.pause()
+        else onBack()
+      } else if (e.key === 'ArrowLeft' && !reader.playing) {
+        reader.skipBack(e.shiftKey ? 100 : 10)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [reader, onBack])
+
+  const canSkipBack = reader.started && !reader.playing && reader.index > 0
+
+  return (
+    <main className="reader">
+      <WordDisplay reader={reader} settings={settings} />
+
+      <div className="bar"><div style={{ width: `${reader.progress}%` }} /></div>
+      <p className="muted center">
+        {reader.index} / {reader.tokens.length} words · {formatTime(reader.totalSeconds)} total
+        {reader.started && !reader.finished && <> · {formatTime(reader.remainingSeconds)} left</>}
+      </p>
+
+      <div className="row center">
+        <button className="btn icon" title="New text (Esc)" onClick={onBack}>←</button>
+        <button className="btn icon" title="Restart (R)" onClick={reader.restart}>↺</button>
+        <button className="btn primary play" title="Play/Pause (Space)" onClick={reader.toggle}>
+          {reader.playing ? '❚❚ Pause' : '▶ Play'}
+        </button>
+      </div>
+      {canSkipBack && (
+        <div className="row center">
+          <button className="btn" onClick={() => reader.skipBack(100)}>⟲ −100</button>
+          <button className="btn" onClick={() => reader.skipBack(10)}>⟲ −10</button>
+        </div>
+      )}
+
+      {children}
+
+      <p className="muted center small shortcuts">
+        <span>Space: Play/Pause</span>
+        <span>R: Restart</span>
+        <span>←: Back 10 (Shift: 100)</span>
+        <span>Esc: Back</span>
+      </p>
+    </main>
+  )
+}

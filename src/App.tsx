@@ -1,3 +1,38 @@
+import { useState } from 'react'
+import { ReaderView } from './ReaderView'
+import { useSettings } from './settings'
+import { useReader } from './useReader'
+
 export function App() {
-  return <h1>Speed Reader</h1>
+  const [settings, update] = useSettings()
+  const [draft, setDraft] = useState('')
+  const [text, setText] = useState<string | null>(null)
+  const reader = useReader(text ?? '', settings.wpm, settings.sentencePause)
+
+  return (
+    <>
+      <header className="topbar">
+        <span className="logo">speed<b>r</b>eader</span>
+        <button className="btn icon" title="Toggle dark mode" onClick={() => update('dark', !settings.dark)}>
+          {settings.dark ? '☀' : '☾'}
+        </button>
+      </header>
+
+      {text === null ? (
+        <main className="home">
+          <h1>Free Online Speed Reading Tool</h1>
+          <p className="muted center">Read at light speed</p>
+          <textarea value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Paste your text here..." />
+          <div className="row center">
+            <button className="btn primary lg" disabled={!draft.trim()} onClick={() => setText(draft)}>
+              Start Reading
+            </button>
+            <button className="btn lg" disabled={!draft} onClick={() => setDraft('')}>Clear</button>
+          </div>
+        </main>
+      ) : (
+        <ReaderView reader={reader} settings={settings} onBack={() => setText(null)} />
+      )}
+    </>
+  )
 }
